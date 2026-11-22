@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { promises as fs } from 'node:fs';
 import { createHash } from 'node:crypto';
 import os from 'node:os';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { applyAgents, previewAgents, restoreAgents } from '../Sources/Resources/AgentSetup/adapters.mjs';
 import { parseDocument } from '../Sources/Resources/AgentSetup/vendor/yaml/browser/index.js';
 import { parse as parseJSONC } from '../Sources/Resources/AgentSetup/vendor/jsonc-parser/lib/esm/main.js';
@@ -392,6 +394,38 @@ test('foreign Pi and Qwen providers are refused and unselected configs stay unto
   assert.deepEqual(result.applied, []);
   assert.equal(await fs.readFile(path.join(home, '.pi/agent/models.json'), 'utf8'), pi);
   assert.equal(await fs.readFile(path.join(home, '.qwen/settings.json'), 'utf8'), qwen);
+});
+
+test('Pi preview names the writable directory and only permits apply after correction', async t => {
+  const home = await homeFor(t);
+  const rel = '.pi/agent/models.json';
+  const original = '{"providers":{}}\n';
+  await put(home, rel, original);
+  const runner = fileURLToPath(new URL('../Sources/Resources/AgentSetup/runner.mjs', import.meta.url));
+  const request = { operation: 'preview', agentIds: ['pi'], value };
+  const run = input => {
+    const result = spawnSync(process.execPath, [runner], {
+      input: JSON.stringify(input), encoding: 'utf8', env: { ...process.env, HOME: home },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  };
+  for (const [directory, mode] of [['.pi', 0o775], ['.pi/agent', 0o757]]) {
+    const target = path.join(home, directory);
+    await fs.chmod(target, mode);
+    const blocked = run(request);
+    assert.deepEqual(blocked.changes, []);
+    assert.deepEqual(blocked.failures, [{ agentId: 'pi', error: 'unsafePath', writableDirectory: directory }]);
+    await fs.chmod(target, 0o755);
+  }
+  const preview = run(request);
+  assert.deepEqual(preview.failures, []);
+  assert.deepEqual(preview.changes.map(change => change.path), [path.join(home, rel)]);
+  assert.equal(await fs.readFile(path.join(home, rel), 'utf8'), original);
+  const applied = run({ ...request, operation: 'apply', fingerprint: preview.fingerprint });
+  assert.deepEqual(applied.failures, []);
+  const config = await readJSON(home, rel);
+  assert.ok(config.providers.wikivibe.models.some(model => model.id === 'gpt-6.1-sol'));
 });
 
 test('OpenCode consolidation is opt-in, preserves distinct routes, and warns about removed selections', async t => {

@@ -14,7 +14,8 @@ function reason(error) {
   return 'setupFailed';
 }
 function safeFailures(failures) {
-  return failures.map(row => ({ agentId: row.agentId, error: reason(row.message) }));
+  return failures.map(row => ({ agentId: row.agentId, error: reason(row.message),
+    ...(row.writableDirectory === undefined ? {} : { writableDirectory: row.writableDirectory }) }));
 }
 function safeCatalogs(catalogs, key) {
   const safe = id => typeof id === 'string' && id.length <= 512 && !id.includes(key) && !/[\x00-\x1f\x7f]/.test(id);

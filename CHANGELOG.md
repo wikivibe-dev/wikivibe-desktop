@@ -1,5 +1,9 @@
 # Changelog
 
+## Linux 0.1.0 Preview 2
+
+- Agent setup previews name the directory when group or other users can write to it. Apply remains blocked until a fresh preview finds a safe path.
+
 ## Linux 0.1.0 Preview 1
 
 - Added a native GTK 3 edge widget for MX Linux / Xfce on X11: browser sign-in, account balance, API keys and model catalog.

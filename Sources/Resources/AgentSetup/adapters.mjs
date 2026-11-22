@@ -747,8 +747,21 @@ async function homeRoot(home) {
   if (!stat.isDirectory() || (process.getuid && stat.uid !== process.getuid())) fail('Домашний каталог недоступен или принадлежит другому пользователю.');
   return root;
 }
+
+class WritableDirectoryError extends Error {
+  constructor(directory) {
+    super('Небезопасные права каталога конфигурации.');
+    this.directory = directory;
+  }
+}
+
+function agentFailure(agent, error, fallback) {
+  return { agentId: agent.id, message: error instanceof Error ? error.message : fallback,
+    ...(error instanceof WritableDirectoryError ? { writableDirectory: error.directory } : {}) };
+}
+
 function checkOwner(stat, directory = false) {
-  if ((process.getuid && stat.uid !== process.getuid()) || stat.isSymbolicLink() || (directory ? !stat.isDirectory() || Boolean(stat.mode & 0o022) : !stat.isFile() || stat.nlink !== 1)) fail('Небезопасный путь конфигурации: символическая или жёсткая ссылка, неподходящий владелец, тип файла или права каталога.');
+  if ((process.getuid && stat.uid !== process.getuid()) || stat.isSymbolicLink() || (directory ? !stat.isDirectory() : !stat.isFile() || stat.nlink !== 1)) fail('Небезопасный путь конфигурации: символическая или жёсткая ссылка, неподходящий владелец или тип файла.');
 }
 async function directories(root, target, create = false) {
   const relative = path.relative(root, target);
@@ -766,6 +779,7 @@ async function directories(root, target, create = false) {
       stat = await fs.lstat(current);
     }
     checkOwner(stat, true);
+    if (stat.mode & 0o022) throw new WritableDirectoryError(path.relative(root, current));
   }
   return true;
 }
@@ -1031,7 +1045,7 @@ async function plans(root, agents, value, restore = false) {
     } catch (error) {
       // An agent is planned as a whole: one blocked or malformed file keeps its
       // other files untouched, but never voids the rest of the selection.
-      failures.push({ agentId: agent.id, message: error instanceof Error ? error.message : 'Операция не выполнена.' });
+      failures.push(agentFailure(agent, error, 'Операция не выполнена.'));
     }
   }
   return { plans: result, failures, catalogs };
@@ -1117,7 +1131,7 @@ export async function applyAgents(agentIds, value, { home = homedir() } = {}) {
         applied.push({ agentId: plan.agent.id, path: plan.target });
       } catch (error) {
         // Each file is written on its own; one blocked agent keeps the others working.
-        blocked.push({ agentId: plan.agent.id, message: error instanceof Error ? error.message : 'Файл не изменён.' });
+        blocked.push(agentFailure(plan.agent, error, 'Файл не изменён.'));
       }
     }
     const appliedIds = new Set(applied.map(item => item.agentId));
@@ -1132,7 +1146,7 @@ export async function restoreAgents(agentIds, { home = homedir() } = {}) {
     const blocked = failures.slice();
     for (const plan of changes) {
       try { await restorePlan(root, plan); restored.push({ agentId: plan.agent.id, path: plan.target }); }
-      catch (error) { blocked.push({ agentId: plan.agent.id, message: error instanceof Error ? error.message : 'Файл не восстановлен.' }); }
+      catch (error) { blocked.push(agentFailure(plan.agent, error, 'Файл не восстановлен.')); }
     }
     return { restored, failures: blocked };
   });

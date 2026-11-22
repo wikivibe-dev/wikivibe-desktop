@@ -388,7 +388,14 @@ class Desktop(Gtk.Application):
                 for value in catalog.get(field) or []:
                     yield f"  {AGENTS.get(catalog['agentId'], 'Agent')} / {title}: {value}"
         for failure in report.get("failures") or []:
-            yield f"{AGENTS.get(failure['agentId'], 'Agent')}: {agent_error(failure['error'])}"
+            yield self.failure_text(failure)
+
+    @staticmethod
+    def failure_text(failure):
+        agent = AGENTS.get(failure["agentId"], "Agent")
+        if directory := failure.get("writableDirectory"):
+            return f"{agent}: group or other users have write permission on ~/{directory}."
+        return f"{agent}: {agent_error(failure['error'])}"
 
     def confirm_agents(self, request, report, restore):
         dialog = Gtk.Dialog(title="Review configuration changes", transient_for=self.window, modal=True)
@@ -421,7 +428,7 @@ class Desktop(Gtk.Application):
         changed, failures = report.get("changes") or [], report.get("failures") or []
         msg = f"{len(changed)} configuration files updated."
         for failure in failures:
-            msg += f"\n{AGENTS.get(failure['agentId'], 'Agent')}: {agent_error(failure['error'])}"
+            msg += "\n" + self.failure_text(failure)
         self.status.set_text(msg)
 
 
