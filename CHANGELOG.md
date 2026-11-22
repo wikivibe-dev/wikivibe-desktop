@@ -1,5 +1,10 @@
 # Changelog
 
+## Linux 0.1.0 Preview 1
+
+- Added a native GTK 3 edge widget for MX Linux / Xfce on X11: browser sign-in, account balance, API keys and model catalog.
+- Store sessions in Secret Service and reuse the shared agent adapters for preview, confirmed apply and restore. The separate amd64 `.deb` bundles Node.js 22 and does not use the macOS update feed.
+
 ## 0.1.0 — unreleased
 ### Preview 29 — window settings and consistent branding
 - Moved widget and language settings, including model speed controls, to **Customize window**. Existing card order and visibility are preserved.

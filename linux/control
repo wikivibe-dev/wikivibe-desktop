@@ -1,0 +1,12 @@
+Package: wikivibe-linux
+Version: 0.1.0~preview.1
+Section: utils
+Priority: optional
+Architecture: amd64
+Maintainer: WikiVibe maintainers
+Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-3.0, gir1.2-secret-1, libstdc++6, libc6 (>= 2.28), ca-certificates
+Recommends: gnome-keyring
+Homepage: https://github.com/AlexMi64/wikivibe-api
+Description: WikiVibe desktop widget for Linux
+ Edge widget for Xfce/X11 with WikiVibe sign-in, account balance, model
+ catalogue and previewed configuration of supported coding agents.

@@ -1,0 +1,52 @@
+name: Linux package
+
+on:
+  push:
+    branches: [linux-port]
+    paths: &linux_paths
+      - 'linux/**'
+      - 'Sources/Resources/AgentSetup/**'
+      - 'Sources/Assets.xcassets/glyph-wikivibe.imageset/wikivibe.png'
+      - 'Tests/NativeAgentModels.test.mjs'
+      - '.github/workflows/linux.yml'
+  pull_request:
+    paths: *linux_paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test OAuth and session lifecycle
+        run: python3 -B -m unittest discover -s linux -p 'test_*.py'
+      - name: Build amd64 package
+        run: sh linux/build-deb.sh
+      - name: Verify package and run shared adapter regressions with bundled Node
+        run: |
+          cd build/linux
+          sha256sum -c ./*.deb.sha256
+          dpkg-deb -x ./*.deb extracted
+          cd ../..
+          build/linux/extracted/usr/lib/wikivibe-linux/node --test Tests/NativeAgentModels.test.mjs
+      - name: Launch packaged GTK widget under X11
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 gir1.2-secret-1 dbus-x11 xvfb xauth xdotool
+          xvfb-run -a dbus-run-session -- bash -eu <<'SMOKE'
+          /usr/bin/python3 -B build/linux/extracted/usr/lib/wikivibe-linux/app.py &
+          app=$!
+          trap 'kill "$app" 2>/dev/null || true; wait "$app" 2>/dev/null || true' EXIT
+          timeout 12 xdotool search --sync --pid "$app" --onlyvisible --name '^WikiVibe Widget$'
+          SMOKE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WikiVibe-Linux-amd64
+          path: |
+            build/linux/*.deb
+            build/linux/*.deb.sha256
+          if-no-files-found: error

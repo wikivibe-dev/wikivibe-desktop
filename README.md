@@ -2,6 +2,8 @@
 
 [Русский](#русский) · [English](#english) · [简体中文](#简体中文)
 
+[Linux Preview: MX Linux / Xfce (amd64)](linux/README.md)
+
 ## Русский
 
 WikiVibe — приложение для macOS с виджетом у края экрана и меню в строке состояния.
