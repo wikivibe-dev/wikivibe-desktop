@@ -1,0 +1,43 @@
+name: Предложение
+description: Новая возможность или изменение поведения
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Проблема или цель
+      description: Что сейчас мешает и кому это нужно.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Предлагаемое изменение
+      description: Поведение, которое вы хотите увидеть.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Альтернативы
+      description: Что ещё рассматривали и почему это не подходит.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Затронутая область
+      options:
+        - Вход и аккаунт
+        - Баланс
+        - Ключи и настройка агентов
+        - Виджет и строка меню
+        - Обновления
+        - Другое
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Подтверждение
+      options:
+        - label: В предложении нет секретов, токенов, ключей и персональных данных
+          required: true

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Правила участия / Contributing
+    url: https://github.com/wikivibe-dev/wikivibe-desktop/blob/main/CONTRIBUTING.md
+    about: Ветки, коммиты, проверки и правила ревью.
+  - name: Приватный отчёт об уязвимости
+    url: https://github.com/wikivibe-dev/wikivibe-desktop/security/advisories/new
+    about: Проблемы безопасности не публикуются в issue.

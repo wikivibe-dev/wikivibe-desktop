@@ -8,6 +8,11 @@ on:
       - .github/workflows/release.yml
       - scripts/publish-update.py
   workflow_dispatch:
+    inputs:
+      repair_feed:
+        description: "Rebuild the signed appcast for the current build (no new release)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -18,7 +23,7 @@ concurrency:
 
 jobs:
   release:
-    if: github.ref == 'refs/heads/main' && github.repository == 'wikivibe-dev/wikivibe-desktop'
+    if: github.ref == 'refs/heads/main' && github.repository == 'wikivibe-dev/wikivibe-desktop' && !inputs.repair_feed
     runs-on: macos-15
     timeout-minutes: 60
     env:
@@ -54,3 +59,23 @@ jobs:
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: python3 scripts/publish-update.py publish
+
+  repair-feed:
+    if: github.ref == 'refs/heads/main' && github.repository == 'wikivibe-dev/wikivibe-desktop' && inputs.repair_feed
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Resolve Sparkle tools
+        run: |
+          make gen
+          xcodebuild -resolvePackageDependencies -project WikiVibe.xcodeproj -scheme WikiVibe -derivedDataPath build/DerivedData
+      - name: Rebuild signed appcast for the current build
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: python3 scripts/publish-update.py repair-feed

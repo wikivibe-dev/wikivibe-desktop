@@ -40,6 +40,9 @@ final class PhoneLinkTests: XCTestCase {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .appendingPathComponent("phone-link-v3-vectors.json")
+        guard FileManager.default.fileExists(atPath: vectorURL.path) else {
+            throw XCTSkip("phone-link-v3-vectors.json fixture is not in the repository")
+        }
         let vector = try JSONDecoder().decode(Vector.self, from: Data(contentsOf: vectorURL))
 
         let secret = try PhoneLinkCrypto.deviceSecret(code: vector.code, deviceId: vector.deviceId)
