@@ -506,3 +506,9 @@ make test TEST_FLAGS='-only-testing:WikiVibeTests/NotchEdgeTests -only-testing:W
 代理配置使用内置的 jsonc-parser 3.3.1（MIT）和 yaml 2.8.3（ISC）。许可证位于 `Sources/Resources/AgentSetup/JSONC-PARSER-LICENSE.txt` 和 `YAML-LICENSE.txt`，并随应用一起提供。
 
 WikiVibe 图标来自一张 256×256 的本地参考图。较大尺寸是放大生成的，不是高分辨率原图。公开分发二进制版本前，仍需确认品牌使用权，并准备合适的图标源文件。
+
+## Разработка и контракты WikiVibe
+
+[Правила для разработчиков и ИИ](AGENTS.md) · [Контракт проекта](specs/README.md) · [Общий порядок работы WikiVibe](https://github.com/wikivibe-dev/.github/blob/main/CONTRIBUTING.md)
+
+Используйте разделы «Сборка и запуск» и «Проверки» в README. Подпись релиза и доступ к рабочему API не нужны для изменения локальной документации.
