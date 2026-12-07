@@ -146,7 +146,8 @@ final class PaletteAppearanceTests: XCTestCase {
         assertTrack(Palette.barTrack, .aqua, white: 0, alpha: 0.15)
     }
 
-    func testOnlyDarkStandardLiquidGlassGetsReadableSecondaryInk() {
+    func testOnlyDarkStandardLiquidGlassGetsReadableSecondaryInk() throws {
+        try XCTSkipUnless(NotchSurfaceStyle.glassAvailable, "Liquid Glass requires macOS 26")
         assertOpaque(TooltipGlassContrast.secondaryInk(surfaceStyle: .glass, colorScheme: .dark),
                      .darkAqua, is: 0xC2C2C2)
         assertOpaque(TooltipGlassContrast.secondaryInk(surfaceStyle: .darkGlass, colorScheme: .dark),
@@ -158,7 +159,8 @@ final class PaletteAppearanceTests: XCTestCase {
                      .darkAqua, is: 0x808080)
     }
 
-    func testOnlyDarkSystemLiquidGlassGetsTheReadableDim() {
+    func testOnlyDarkSystemLiquidGlassGetsTheReadableDim() throws {
+        try XCTSkipUnless(NotchSurfaceStyle.glassAvailable, "Liquid Glass requires macOS 26")
         XCTAssertTrue(TooltipGlassContrast.needsReadableDim(surfaceStyle: .glass,
                                                             colorScheme: .dark))
         XCTAssertFalse(TooltipGlassContrast.needsReadableDim(surfaceStyle: .glass,
@@ -173,6 +175,7 @@ final class PaletteAppearanceTests: XCTestCase {
     }
 
     func testReadableLiquidGlassDimStaysDarkAndTranslucent() throws {
+        try XCTSkipUnless(NotchSurfaceStyle.glassAvailable, "Liquid Glass requires macOS 26")
         let dim = try XCTUnwrap(resolve(Palette.liquidGlassTooltipDim, .darkAqua))
         // `resolve` deliberately returns sRGB. `whiteComponent` is undefined
         // for that colour space and raises an AppKit exception, so assert the

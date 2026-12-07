@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -79,7 +80,74 @@ def verify(appcast, dmg, build, secret):
     expected_url = f"https://github.com/{REPOSITORY}/releases/download/{tag}/{dmg.name}"
     if enclosure.get("url") != expected_url:
         raise RuntimeError("Feed points outside the versioned release")
-    run(str(TOOLS / "sign_update"), "--ed-key-file", "-", "--verify", str(dmg), signature, input=secret + "\n", text=True)
+    run(str(TOOLS / "sign_update"), "--ed-key-file", "-", "--verify", str(dmg), signature,
+        input=secret + "\n", text=True)
+
+
+def live_feed_url():
+    """The feed GitHub actually serves, read back after an upload."""
+    directory = Path("build/live-feed")
+    if directory.exists():
+        shutil.rmtree(directory)
+    directory.mkdir(parents=True)
+    run("gh", "release", "download", FEED_TAG, "--repo", REPOSITORY,
+        "--pattern", "appcast.xml", "--dir", str(directory), "--clobber")
+    root = ET.parse(directory / "appcast.xml").getroot()
+    item = root.find("./channel/item")
+    enclosure = item.find("enclosure") if item is not None else None
+    if item is None or enclosure is None:
+        raise RuntimeError("Live update feed has no item or enclosure")
+    return item.findtext(f"{{{SPARKLE}}}version"), enclosure.get("url")
+
+
+def verify_live_feed(build, tag):
+    """Refuse to finish while the published feed points somewhere else.
+
+    A feed is only useful if every installed copy downloads the archive from
+    the repository this app updates from. This caught the channel still naming
+    the repository's pre-transfer path.
+    """
+    live_version, live_url = live_feed_url()
+    expected = f"https://github.com/{REPOSITORY}/releases/download/{tag}/WikiVibe-preview{build}.dmg"
+    if live_version != build:
+        raise RuntimeError(f"Live feed serves build {live_version}, expected {build}")
+    if live_url != expected:
+        raise RuntimeError(f"Live feed points outside {REPOSITORY}: {live_url}")
+
+
+def repair_feed():
+    """Rebuild the signed appcast for the current build, without a new release.
+
+    Only the `update-feed` asset is replaced; the versioned archive is downloaded
+    and verified, never rebuilt or re-uploaded.
+    """
+    build, _, tag = version()
+    secret = os.environ.pop("SPARKLE_PRIVATE_KEY")
+    if len(base64.b64decode(secret, validate=True)) != 32:
+        raise RuntimeError("Signing key must be an Ed25519 seed")
+    if release(tag) is None:
+        raise RuntimeError(f"Versioned release {tag} is missing; nothing to point the feed at")
+    directory = Path("build/feed-repair")
+    if directory.exists():
+        shutil.rmtree(directory)
+    directory.mkdir(parents=True)
+    dmg = download(tag, f"WikiVibe-preview{build}.dmg", directory)
+    appcast = directory / "appcast.xml"
+    # A fresh directory: generate_appcast would otherwise merge a copied feed
+    # and keep the stale download URL it is meant to replace.
+    run(str(TOOLS / "generate_appcast"), "--ed-key-file", "-", "--maximum-deltas", "0",
+        "--maximum-versions", "1", "--download-url-prefix",
+        f"https://github.com/{REPOSITORY}/releases/download/{tag}/",
+        str(directory), input=secret + "\n", text=True)
+    verify(appcast, dmg, build, secret)
+    secret = None
+    if release(FEED_TAG) is None:
+        run("gh", "release", "create", FEED_TAG, str(appcast), "--repo", REPOSITORY,
+            "--target", os.environ["GITHUB_SHA"], "--prerelease", "--title", "WikiVibe update channel",
+            "--notes", "Signed Sparkle appcast. Updated only after a versioned release is available.")
+    else:
+        run("gh", "release", "upload", FEED_TAG, str(appcast), "--repo", REPOSITORY, "--clobber")
+    verify_live_feed(build, tag)
 
 
 def publish():
@@ -130,7 +198,13 @@ def publish():
             "--notes", "Signed Sparkle appcast. Updated only after a versioned release is available.")
     else:
         run("gh", "release", "upload", FEED_TAG, str(appcast), "--repo", REPOSITORY, "--clobber")
+    verify_live_feed(build, tag)
 
+
+COMMANDS = {"plan": plan, "publish": publish, "repair-feed": repair_feed}
 
 if __name__ == "__main__":
-    {"plan": plan, "publish": publish}[sys.argv[1]]()
+    if len(sys.argv) != 2 or sys.argv[1] not in COMMANDS:
+        print(f"usage: {Path(sys.argv[0]).name} {{{'|'.join(COMMANDS)}}}", file=sys.stderr)
+        sys.exit(2)
+    COMMANDS[sys.argv[1]]()

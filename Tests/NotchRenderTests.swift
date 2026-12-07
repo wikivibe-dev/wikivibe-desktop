@@ -268,7 +268,8 @@ final class NotchRenderTests: XCTestCase {
     /// this one paints the same panel size opaque black, so at four cells this
     /// read 1.0 in the full run and 0 alone. A size no other pixel test asks
     /// for keeps the hand-me-down out.
-    func testTheFoldedPillIsTransparentInTheGlassStyle() {
+    func testTheFoldedPillIsTransparentInTheGlassStyle() throws {
+        try XCTSkipUnless(NotchSurfaceStyle.glassAvailable, "Liquid Glass requires macOS 26")
         for edge in NotchEdge.allCases {
             let m = model(edge: edge, cells: 3)
             m.surfaceStyle = .glass

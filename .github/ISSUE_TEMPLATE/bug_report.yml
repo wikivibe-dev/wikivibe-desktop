@@ -1,0 +1,70 @@
+name: Ошибка
+description: Приложение работает не так, как описано
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Спасибо за отчёт. Не прикладывайте токены, API-ключи, cookies и персональные данные.
+        Проблемы безопасности — только через [приватный отчёт](https://github.com/wikivibe-dev/wikivibe-desktop/security/advisories/new), не в issue.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Что произошло
+      description: Фактическое поведение и текст ошибки, если он есть.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Шаги воспроизведения
+      placeholder: "1. Открыть …\n2. Нажать …\n3. …"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Ожидаемое поведение
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Версия сборки
+      description: Номер Preview и build из приложения (меню WikiVibe → Проверить обновления).
+      placeholder: "Preview 29 (build 29)"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: Версия macOS
+      placeholder: "macOS 15.5"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Затронутая область
+      options:
+        - Вход и аккаунт
+        - Баланс
+        - Ключи и настройка агентов
+        - Виджет и строка меню
+        - Обновления
+        - Другое
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Логи (необязательно)
+      description: Только `dev.wikivibe.desktop`, с вычищенными токенами, ключами и персональными данными.
+      render: shell
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Подтверждение
+      options:
+        - label: В отчёте нет секретов, токенов, ключей и персональных данных
+          required: true
