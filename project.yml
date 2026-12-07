@@ -82,7 +82,7 @@ targets:
         # build settings keeps one place to bump.
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
-        SUFeedURL: "https://github.com/AlexMi64/wikivibe-api/releases/download/update-feed/appcast.xml"
+        SUFeedURL: "https://github.com/wikivibe-dev/wikivibe-desktop/releases/download/update-feed/appcast.xml"
         SUPublicEDKey: "u5yQiA/hiYjB6exJuAKuy+83AhAN3eg7LPWIIN+0E6c="
         SURequireSignedFeed: true
         SUVerifyUpdateBeforeExtraction: true
