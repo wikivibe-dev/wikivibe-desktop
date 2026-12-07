@@ -99,14 +99,14 @@ WikiVibe — приложение для macOS с виджетом у края �
 Нужны macOS 15 или новее, Xcode с macOS SDK и XcodeGen. Проверенная среда: Xcode 26.3 (`17C529`), Swift 6.2.4 и XcodeGen 2.46.0.
 
 ```sh
-git clone https://github.com/AlexMi64/wikivibe-api.git
-cd wikivibe-api
+git clone https://github.com/wikivibe-dev/wikivibe-desktop.git
+cd wikivibe-desktop
 brew install xcodegen
 make build
 make run
 ```
 
-Если доступ к GitHub по SSH настроен, вместо HTTPS можно использовать `git@github.com:AlexMi64/wikivibe-api.git`.
+Если доступ к GitHub по SSH настроен, вместо HTTPS можно использовать `git@github.com:wikivibe-dev/wikivibe-desktop.git`.
 
 Приложение появится в `build/DerivedData/Build/Products/Debug/WikiVibe.app`. Команда `make gen` создаёт проект Xcode; `make clean` удаляет результаты сборки и сгенерированный проект. Эти файлы не входят в репозиторий. Версии зависимостей закреплены в `Package.resolved`; при первой сборке могут загружаться публичные Swift-пакеты.
 
@@ -269,14 +269,14 @@ The `desktop` client registration lives in the WikiVibe backend (`shared_auth.de
 Requires macOS 15 or later, Xcode with the macOS SDK, and XcodeGen. The checked toolchain was Xcode 26.3 (`17C529`), Swift 6.2.4 and XcodeGen 2.46.0.
 
 ```sh
-git clone https://github.com/AlexMi64/wikivibe-api.git
-cd wikivibe-api
+git clone https://github.com/wikivibe-dev/wikivibe-desktop.git
+cd wikivibe-desktop
 brew install xcodegen
 make build
 make run
 ```
 
-With configured GitHub SSH access, use `git@github.com:AlexMi64/wikivibe-api.git` instead.
+With configured GitHub SSH access, use `git@github.com:wikivibe-dev/wikivibe-desktop.git` instead.
 
 The app is built at `build/DerivedData/Build/Products/Debug/WikiVibe.app`. `make gen` generates the Xcode project; `make clean` removes generated build output. The project and DerivedData are not committed. `Package.resolved` pins the dependencies; the first build may download public Swift packages.
 
@@ -438,14 +438,14 @@ WikiVibe 是一款 macOS 应用，提供屏幕边缘小组件和菜单栏入口�
 需要 macOS 15 或更新版本、带 macOS SDK 的 Xcode，以及 XcodeGen。此前验证使用的是 Xcode 26.3（`17C529`）、Swift 6.2.4 和 XcodeGen 2.46.0。
 
 ```sh
-git clone https://github.com/AlexMi64/wikivibe-api.git
-cd wikivibe-api
+git clone https://github.com/wikivibe-dev/wikivibe-desktop.git
+cd wikivibe-desktop
 brew install xcodegen
 make build
 make run
 ```
 
-如果已配置 GitHub SSH 访问，也可以用 `git@github.com:AlexMi64/wikivibe-api.git` 克隆。
+如果已配置 GitHub SSH 访问，也可以用 `git@github.com:wikivibe-dev/wikivibe-desktop.git` 克隆。
 
 应用生成在 `build/DerivedData/Build/Products/Debug/WikiVibe.app`。`make gen` 生成 Xcode 项目；`make clean` 删除构建产物和生成的项目。它们不会提交到仓库。依赖版本固定在 `Package.resolved` 中，首次构建可能需要下载公开的 Swift 软件包。
 

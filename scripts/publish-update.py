@@ -10,7 +10,7 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
-REPOSITORY = "AlexMi64/wikivibe-api"
+REPOSITORY = "wikivibe-dev/wikivibe-desktop"
 FEED_TAG = "update-feed"
 SPARKLE = "http://www.andymatuschak.org/xml-namespaces/sparkle"
 TOOLS = Path("build/DerivedData/SourcePackages/artifacts/sparkle/Sparkle/bin")
