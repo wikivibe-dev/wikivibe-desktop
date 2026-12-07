@@ -30,7 +30,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Publish only a new build number
         id: plan
         run: python3 scripts/publish-update.py plan
@@ -68,7 +68,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Resolve Sparkle tools
