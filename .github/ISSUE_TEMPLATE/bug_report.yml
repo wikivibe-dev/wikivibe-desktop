@@ -6,6 +6,8 @@ body:
     attributes:
       value: |
         Спасибо за отчёт. Не прикладывайте токены, API-ключи, cookies и персональные данные.
+        Если у вас есть доступ к доске DESK, проверьте, есть ли там карточка. Иначе сопровождающий свяжет этот отчёт с задачей Flow.
+
         Проблемы безопасности — только через [приватный отчёт](https://github.com/wikivibe-dev/wikivibe-desktop/security/advisories/new), не в issue.
   - type: textarea
     id: problem
