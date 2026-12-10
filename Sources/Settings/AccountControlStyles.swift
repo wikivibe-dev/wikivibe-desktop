@@ -4,10 +4,18 @@ import SwiftUI
 enum AccountControlPalette {
     static let accent = Color(red: 0.15, green: 0.39, blue: 0.98)
     static func panel(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(red: 0.045, green: 0.065, blue: 0.10) : Color(nsColor: .controlBackgroundColor)
+        switch Palette.currentTheme {
+        case .black: return scheme == .dark ? Color(red: 0.045, green: 0.065, blue: 0.10) : Color(nsColor: .controlBackgroundColor)
+        case .gray: return Color(hex: 0x2C2C2E)
+        case .white: return Color(hex: 0xFFFFFF)
+        }
     }
     static func surface(_ scheme: ColorScheme) -> Color {
-        (scheme == .dark ? Color.white : Color.black).opacity(0.055)
+        switch Palette.currentTheme {
+        case .black: return (scheme == .dark ? Color.white : Color.black).opacity(0.055)
+        case .gray: return Color.white.opacity(0.07)
+        case .white: return Color.black.opacity(0.05)
+        }
     }
 }
 

@@ -33,8 +33,8 @@ final class NotchRenderTests: XCTestCase {
         return model
     }
 
-    private func render(_ model: NotchViewModel, reduceTransparency: Bool = false)
-        -> NSBitmapImageRep? {
+    private func render(_ model: NotchViewModel, reduceTransparency: Bool = false,
+                        scheme: ColorScheme = .dark) -> NSBitmapImageRep? {
         let size = model.panelSize
         let renderer = ImageRenderer(
             content: NotchRootView(model: model)
@@ -50,7 +50,7 @@ final class NotchRenderTests: XCTestCase {
                 // `ImageRenderer` with none defaults to light, where the track
                 // is black at 16% over a black body — invisible — so
                 // `greyFraction` read zero whether it was drawn or not.
-                .environment(\.colorScheme, .dark)
+                .environment(\.colorScheme, scheme)
         )
         renderer.scale = 1
         guard let image = renderer.cgImage else { return nil }
@@ -292,6 +292,48 @@ final class NotchRenderTests: XCTestCase {
                 colour?.alphaComponent ?? 1, 0, accuracy: 0.01,
                 "\(edge): the folded pill is opaque in the glass style"
             )
+        }
+    }
+
+    /// The theme is only real if the pixels change. Each theme is rendered at a
+    /// size of its own — the first `ImageRenderer` render of a given pixel size
+    /// in a test method can hand back the previous one's image — and the solid
+    /// body is sampled at the same centre line the other pixel tests use.
+    func testEachThemePaintsItsOwnNotchBody() throws {
+        let original = Palette.currentTheme
+        defer { Palette.currentTheme = original }
+
+        for (index, theme) in AppTheme.allCases.enumerated() {
+            Palette.currentTheme = theme
+            let m = model(edge: .top, cells: 5 + index)
+            m.appTheme = theme
+            m.surfaceStyle = .solid
+            guard let rep = render(m, scheme: theme.isLight ? .light : .dark) else {
+                XCTFail("\(theme): no image")
+                continue
+            }
+            let place = NotchPlacement(edge: .top, panelSize: m.panelSize)
+            let probe = place.point(along: m.slack + m.shapeLength / 2, across: 1)
+            // `colorAt` already returns the bitmap's own components, and
+            // `ImageRenderer` writes the fill's sRGB numbers into them.
+            // Converting either side shifts the value, so compare raw.
+            guard let colour = rep.colorAt(
+                x: min(rep.pixelsWide - 1, max(0, Int(probe.x))),
+                y: min(rep.pixelsHigh - 1, max(0, Int(probe.y)))
+            ),
+                let expected = NSColor(theme.notchFill).usingColorSpace(.sRGB)
+            else {
+                XCTFail("\(theme): the probe did not resolve")
+                continue
+            }
+            let tolerance = 2.0 / 255
+            XCTAssertEqual(colour.redComponent, expected.redComponent, accuracy: tolerance,
+                           "\(theme): red")
+            XCTAssertEqual(colour.greenComponent, expected.greenComponent, accuracy: tolerance,
+                           "\(theme): green")
+            XCTAssertEqual(colour.blueComponent, expected.blueComponent, accuracy: tolerance,
+                           "\(theme): blue")
+            XCTAssertEqual(colour.alphaComponent, 1, accuracy: tolerance, "\(theme): alpha")
         }
     }
 

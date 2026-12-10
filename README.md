@@ -12,6 +12,7 @@ WikiVibe — приложение для macOS с виджетом у края �
 
 - Виджет у края экрана, пункт в строке меню и окно аккаунта.
 - Настройка края экрана, размера и видимости с сохранением после перезапуска.
+- Тема оформления: чёрная, серая или белая. Выбирается в «Настроить окно» и применяется к виджету, всплывающим карточкам и окну аккаунта; выбор сохраняется после перезапуска.
 - Русский, английский и упрощённый китайский интерфейс с выбором языка в приложении.
 - Вход в аккаунт WikiVibe: браузер открывает `https://auth.wikivibe.dev/`, возврат приходит на loopback-адрес приложения, код обменивается на токены и сессия сохраняется в Keychain.
 - Восстановление сессии после перезапуска, обновление токена и выход.
@@ -182,6 +183,7 @@ WikiVibe is a macOS app with a screen-edge widget and a menu-bar entry.
 
 - The screen-edge widget, menu-bar entry and account window.
 - Screen-edge, size and visibility controls, retained across restarts.
+- Theme: black, gray or white. Chosen in Customize window and applied to the widget, hover cards and the account window; the choice survives a restart.
 - English, Russian and Simplified Chinese interface text, with an in-app language selector.
 - WikiVibe account sign-in: the browser opens `https://auth.wikivibe.dev/`, the return arrives at the app's loopback address, the code is exchanged for tokens and the session is stored in the keychain.
 - Session restore across restarts, token refresh and sign-out.
@@ -351,6 +353,7 @@ WikiVibe 是一款 macOS 应用，提供屏幕边缘小组件和菜单栏入口�
 
 - 使用屏幕边缘小组件、菜单栏入口和账号窗口。
 - 调整位置、大小和显示方式，重启后保留设置。
+- 外观主题：黑色、灰色或白色。在“自定义窗口”中选择，应用于小组件、悬浮卡片和账号窗口，重启后保留。
 - 在应用内选择 English、Русский 或简体中文。
 - WikiVibe 账号登录：浏览器打开 `https://auth.wikivibe.dev/`，回调回到应用的 loopback 地址，授权码换成令牌，会话写入钥匙串。
 - 重启后恢复会话、刷新令牌、退出登录。

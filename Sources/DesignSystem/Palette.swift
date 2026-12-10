@@ -19,8 +19,27 @@ import SwiftUI
 /// `notch` and `card` stay pure black: they paint the resting pill, which has
 /// to read as the bezel, and the whole surface in the solid style.
 enum Palette {
-    static let notch         = Color.black                    // #000000
-    static let card          = Color.black                    // #000000
+    /// The theme every surface resolves against. Set once from `Preferences`
+    /// and read at draw time by the notch's canvases, which have no view
+    /// environment of their own to inherit it from.
+    static var currentTheme: AppTheme = .black
+
+    /// One instance per theme and role. `Color` equality is identity, so
+    /// handing out a freshly built colour on every read would make two reads
+    /// of the same palette entry unequal — which the tests, and any
+    /// `Equatable` state holding one, would see as a change.
+    private static var cached: [String: Color] = [:]
+
+    private static func cached(_ role: String, _ make: () -> Color) -> Color {
+        let key = "\(currentTheme.rawValue)/\(role)"
+        if let hit = cached[key] { return hit }
+        let color = make()
+        cached[key] = color
+        return color
+    }
+
+    static var notch: Color { cached("notch") { currentTheme.notchFill } }
+    static var card: Color { cached("card") { currentTheme.cardFill } }
     static let ringTrack     = Color(dark: .white.withAlphaComponent(0.188),
                                      light: .black.withAlphaComponent(0.16))
     static let barTrack      = Color(dark: .white.withAlphaComponent(0.176),
@@ -77,8 +96,14 @@ enum Palette {
     /// distinct from the user-selected always-dark surface.
     static let liquidGlassTooltipDim = Color.black.opacity(0.35)
 
-    static let textPrimary   = Color(dark: .white, light: .black)
-    static let textSecondary = Color(dark: NSColor(hex: 0x808080), light: NSColor(hex: 0x6B6B6B))
+    static var textPrimary: Color {
+        cached("textPrimary") { currentTheme.textPrimary ?? Color(dark: .white, light: .black) }
+    }
+    static var textSecondary: Color {
+        cached("textSecondary") {
+            currentTheme.textSecondary ?? Color(dark: NSColor(hex: 0x808080), light: NSColor(hex: 0x6B6B6B))
+        }
+    }
     /// Used only by dark, standard Liquid Glass tooltips. Other surfaces keep
     /// `textSecondary`, including their frame-accurate #808080 dark ink.
     static let readableTooltipTextSecondary = Color(dark: NSColor(hex: 0xC2C2C2), light: NSColor(hex: 0x6B6B6B))

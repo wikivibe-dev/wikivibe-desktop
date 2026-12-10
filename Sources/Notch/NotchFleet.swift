@@ -63,6 +63,7 @@ final class NotchFleet {
     private var weeklyReading: Bool = false
     private var foldsForFullScreen = true
     private var surfaceStyle: NotchSurfaceStyle = .glass
+    private var appTheme: AppTheme = .black
     private var deepSeekPricingEnabled = true
     private var deepSeekPricingSchedule = DeepSeekPricing.Schedule.current
     /// The ⌥-drag nudge along the current edge. One value for the whole
@@ -261,6 +262,16 @@ final class NotchFleet {
         self.surfaceStyle = surfaceStyle
         for controller in controllers.values {
             controller.model.surfaceStyle = surfaceStyle
+        }
+    }
+
+    /// Fan the theme out to every notch, and set the palette the canvases
+    /// resolve against before the next draw.
+    func apply(appTheme: AppTheme) {
+        self.appTheme = appTheme
+        Palette.currentTheme = appTheme
+        for model in models {
+            model.appTheme = appTheme
         }
     }
 
@@ -493,6 +504,8 @@ final class NotchFleet {
         controller.signInItems = signInItems
         controller.model.updateSnapshots(snapshots)
         controller.model.thinkingModels = thinkingModels
+        controller.model.appTheme = appTheme
+        controller.model.surfaceStyle = surfaceStyle
         controller.model.localActivities = localActivities
         controller.model.setLocalMetricsEnabled(localMetricsEnabled)
         for (source, measurements) in performances {

@@ -260,8 +260,18 @@ final class NotchWindowController {
         // against the appearance the panel is about to stop having.
         model.$surfaceStyle
             .removeDuplicates()
-            .sink { [weak self] style in
-                MainActor.assumeIsolated { self?.applyPanelAppearance(style) }
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated { self?.applyPanelAppearance() }
+            }
+            .store(in: &cancellables)
+
+        // The theme can pin a different appearance than the surface style does
+        // (a white notch is light whatever glass is doing), so it repaints the
+        // panel on its own.
+        model.$appTheme
+            .removeDuplicates()
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated { self?.applyPanelAppearance() }
             }
             .store(in: &cancellables)
 
@@ -275,14 +285,15 @@ final class NotchWindowController {
         .sink { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                self.applyPanelAppearance(self.model.surfaceStyle)
+                self.applyPanelAppearance()
             }
         }
         .store(in: &cancellables)
     }
 
-    private func applyPanelAppearance(_ style: NotchSurfaceStyle) {
-        panel?.appearance = style.panelAppearance(
+    private func applyPanelAppearance() {
+        panel?.appearance = model.appTheme.panelAppearance(
+            style: model.surfaceStyle,
             reduceTransparency: NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
         )
     }
@@ -342,7 +353,8 @@ final class NotchWindowController {
             panel.setFrame(frame, display: true)
         } else {
             let panel = NotchPanel(contentRect: frame)
-            panel.appearance = model.surfaceStyle.panelAppearance(
+            panel.appearance = model.appTheme.panelAppearance(
+                style: model.surfaceStyle,
                 reduceTransparency: NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
             )
             let hosting = NotchHostingView(rootView: NotchRootView(model: model))

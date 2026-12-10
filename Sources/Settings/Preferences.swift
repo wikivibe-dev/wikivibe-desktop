@@ -302,6 +302,11 @@ final class Preferences: ObservableObject {
         didSet { defaults.set(notchSurfaceStyle.rawValue, forKey: Keys.notchSurfaceStyle) }
     }
 
+    /// The colour family of every surface: notch, tooltips and account window.
+    @Published var appTheme: AppTheme {
+        didSet { defaults.set(appTheme.rawValue, forKey: Keys.appTheme) }
+    }
+
     @Published var watchLimit: Double {
         didSet {
             let clamped = min(max(watchLimit, 0.01), criticalLimit - 0.01)
@@ -558,6 +563,7 @@ final class Preferences: ObservableObject {
         static let claudeDailyPaceRing = "claudeDailyPaceRing"
         static let weeklyHeadline = "weeklyHeadline"
         static let notchSurfaceStyle = "notchSurfaceStyle"
+        static let appTheme = "appTheme"
         static let watchLimit = "watchLimit"
         static let criticalLimit = "criticalLimit"
         static let colorTransitionStyle = "colorTransitionStyle"
@@ -902,6 +908,8 @@ final class Preferences: ObservableObject {
             .flatMap(AccentColorChoice.init(rawValue:)) ?? .system
         self.notchSurfaceStyle = defaults.string(forKey: Keys.notchSurfaceStyle)
             .flatMap(NotchSurfaceStyle.init(rawValue:)) ?? .glass
+        self.appTheme = defaults.string(forKey: Keys.appTheme)
+            .flatMap(AppTheme.init(rawValue:)) ?? .black
         let storedWatchLimit = defaults.object(forKey: Keys.watchLimit) as? Double ?? 0.50
         let storedCriticalLimit = defaults.object(forKey: Keys.criticalLimit) as? Double ?? 0.70
         // `didSet` does the clamping, and it does not run for these assignments,
