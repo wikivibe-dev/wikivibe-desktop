@@ -219,6 +219,9 @@ final class NotchViewModel: ObservableObject {
     /// Mirrors the persisted Appearance choice so the separate notch window
     /// redraws immediately when Settings changes it.
     @Published var surfaceStyle: NotchSurfaceStyle = .glass
+    /// Mirrors the persisted theme. The fill colours themselves live in
+    /// `Palette`, which this value feeds before the next draw.
+    @Published var appTheme: AppTheme = .black
     /// Whether DeepSeek's billing phase rows are visible in its usage card.
     @Published var deepSeekPricingEnabled = true
     /// The rule used by the DeepSeek card, mirrored from Preferences so a

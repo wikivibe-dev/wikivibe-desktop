@@ -1,6 +1,10 @@
 # Changelog
 
 ## 0.1.0 — unreleased
+### Preview 30 — themes
+- Added three themes — black, gray and white — chosen in **Customize window**. The choice repaints the notch, its hover cards and the account window and survives a restart; black is the default and keeps the existing look unchanged.
+- Gray pins a dark appearance with lighter secondary ink so the neutral surface stays readable; white pins the light appearance. Liquid Glass keeps following the Mac in the black theme.
+
 ### Preview 29 — window settings and consistent branding
 - Moved widget and language settings, including model speed controls, to **Customize window**. Existing card order and visibility are preserved.
 - Used the new WikiVibe favicon in the account header, widget, settings and update views. The macOS menu bar keeps its tintable mark.

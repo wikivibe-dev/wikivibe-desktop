@@ -1,6 +1,13 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Theme": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Тема"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"主题"}}}},
+    "Black": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Чёрная"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"黑色"}}}},
+    "Gray": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Серая"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"灰色"}}}},
+    "White": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Белая"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"白色"}}}},
+    "The original opaque black notch. The account window follows this Mac's Appearance settings.": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Исходный непрозрачный чёрный вырез. Окно аккаунта следует оформлению macOS."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"原始的不透明黑色缺口。账户窗口跟随 macOS 外观设置。"}}}},
+    "Neutral gray surfaces with light text. Softer than black, still dark whatever the Mac is doing.": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Нейтральные серые поверхности со светлым текстом. Мягче чёрного, но всегда тёмные независимо от оформления macOS."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"中性灰色表面与浅色文字。比黑色柔和，且不受 macOS 外观影响，始终保持深色。"}}}},
+    "Light surfaces with dark text, matching the Mac's light appearance.": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Светлые поверхности с тёмным текстом, как в светлом оформлении macOS."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"浅色表面与深色文字，与 macOS 浅色外观一致。"}}}},
     "Combine identical WikiVibe routes in OpenCode": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Объединить одинаковые маршруты WikiVibe в OpenCode"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"合并 OpenCode 中相同的 WikiVibe 路由"}}}},
     "Review aliases before removal. References in projects or other files are not changed.": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Проверьте список удаляемых алиасов. Ссылки в проектах и других файлах не меняются."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"请检查要删除的别名。项目或其他文件中的引用不会更改。"}}}},
     "Added models": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Добавляемые модели"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"新增模型"}}}},

@@ -150,6 +150,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         fleet.apply(alongOffset: preferences.offset(for: preferences.notchEdge))
         fleet.apply(displayPreference: preferences.displayPreference)
         fleet.apply(surfaceStyle: preferences.notchSurfaceStyle)
+        fleet.apply(appTheme: preferences.appTheme)
+        accountWindow?.appearance = preferences.appTheme.windowAppearance
         fleet.apply(accentColor: preferences.accentColor)
         fleet.apply(foldsForFullScreen: preferences.foldsForFullScreen)
     }
@@ -206,6 +208,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.title = "WikiVibe"
             window.isReleasedWhenClosed = false
             window.delegate = self
+            window.appearance = preferences.appTheme.windowAppearance
             window.contentView = NSHostingView(rootView: WikiVibeAccountView(auth: auth, preferences: preferences, performance: performance, updater: updater))
             window.contentMinSize = NSSize(width: 420, height: 360)
             if !window.setFrameUsingName("WikiVibeAccountWindow") { window.center() }

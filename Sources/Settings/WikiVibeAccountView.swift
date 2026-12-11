@@ -30,17 +30,44 @@ private enum AccountDashboardStyle {
     static let cardRadius: CGFloat = 14
     static let darkPage = Color(red: 0.018, green: 0.025, blue: 0.040)
     static let darkCard = Color(red: 0.035, green: 0.052, blue: 0.078)
+    /// The neutral theme's own surfaces, a step apart so a card reads as one.
+    static let grayPage = Color(hex: 0x2C2C2E)
+    static let grayCard = Color(hex: 0x3A3A3C)
+    static let whitePage = Color(hex: 0xF2F2F7)
+    static let whiteCard = Color(hex: 0xFFFFFF)
     static let cardFill = Color.white.opacity(0.055)
-    static let cardEdge = Color.white.opacity(0.10)
-    static let cardHighlight = Color.white.opacity(0.06)
     static let pageGlow = Color(red: 0.02, green: 0.32, blue: 0.95).opacity(0.16)
 
+    /// A hairline and a highlight are only visible if they are lighter than
+    /// the surface under them, which flips on the white theme.
+    static var cardEdge: Color {
+        Palette.currentTheme.isLight ? Color.black.opacity(0.10) : Color.white.opacity(0.10)
+    }
+
+    static var cardHighlight: Color {
+        Palette.currentTheme.isLight ? Color.black.opacity(0.04) : Color.white.opacity(0.06)
+    }
+
+    /// The blue page glow belongs to the dark dashboard; on the neutral and
+    /// light themes it would tint a surface that is meant to be plain.
+    static var pageGlowVisible: Color {
+        Palette.currentTheme == .black ? pageGlow : .clear
+    }
+
     static func pageBackground(for scheme: ColorScheme) -> Color {
-        scheme == .dark ? darkPage : Color(nsColor: .windowBackgroundColor)
+        switch Palette.currentTheme {
+        case .black: return scheme == .dark ? darkPage : Color(nsColor: .windowBackgroundColor)
+        case .gray: return grayPage
+        case .white: return whitePage
+        }
     }
 
     static func cardFill(for scheme: ColorScheme) -> Color {
-        scheme == .dark ? darkCard : cardFill
+        switch Palette.currentTheme {
+        case .black: return scheme == .dark ? darkCard : cardFill
+        case .gray: return grayCard
+        case .white: return whiteCard
+        }
     }
 
     static func accent(for section: AccountSection) -> Color {
@@ -107,7 +134,7 @@ struct WikiVibeAccountView: View {
             .background {
                 ZStack {
                     AccountDashboardStyle.pageBackground(for: colorScheme)
-                    RadialGradient(colors: [AccountDashboardStyle.pageGlow, .clear],
+                    RadialGradient(colors: [AccountDashboardStyle.pageGlowVisible, .clear],
                                    center: .topLeading, startRadius: 0, endRadius: 520)
                         .opacity(0.9)
                 }
@@ -349,24 +376,35 @@ struct WikiVibeAccountView: View {
     }
 
     private var widgetControls: some View {
-        Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
-            formRow(L10n.t("Language")) {
-                AetherSelectionMenu(L10n.t("Language"), selection: $preferences.language,
-                                    options: [.system, .english, .russian, .simplifiedChinese],
-                                    accent: .blue, identifier: "account.language", title: \.title)
+        VStack(alignment: .leading, spacing: 8) {
+            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
+                formRow(L10n.t("Theme")) {
+                    AetherSelectionMenu(L10n.t("Theme"), selection: $preferences.appTheme,
+                                        options: AppTheme.allCases, accent: .blue,
+                                        identifier: "account.theme", title: \.title)
+                }
+                formRow(L10n.t("Language")) {
+                    AetherSelectionMenu(L10n.t("Language"), selection: $preferences.language,
+                                        options: [.system, .english, .russian, .simplifiedChinese],
+                                        accent: .blue, identifier: "account.language", title: \.title)
+                }
+                formRow(L10n.t("Screen edge")) {
+                    AetherSelectionMenu(L10n.t("Screen edge"), selection: $preferences.notchEdge,
+                                        options: NotchEdge.allCases, accent: .blue, title: \.title)
+                }
+                formRow(L10n.t("Size")) {
+                    AetherSelectionMenu(L10n.t("Size"), selection: $preferences.notchSize,
+                                        options: NotchSize.allCases, accent: .blue, title: \.title)
+                }
+                formRow(L10n.t("Visibility")) {
+                    AetherSelectionMenu(L10n.t("Visibility"), selection: $preferences.notchVisibility,
+                                        options: NotchVisibility.allCases, accent: .blue, title: \.title)
+                }
             }
-            formRow(L10n.t("Screen edge")) {
-                AetherSelectionMenu(L10n.t("Screen edge"), selection: $preferences.notchEdge,
-                                    options: NotchEdge.allCases, accent: .blue, title: \.title)
-            }
-            formRow(L10n.t("Size")) {
-                AetherSelectionMenu(L10n.t("Size"), selection: $preferences.notchSize,
-                                    options: NotchSize.allCases, accent: .blue, title: \.title)
-            }
-            formRow(L10n.t("Visibility")) {
-                AetherSelectionMenu(L10n.t("Visibility"), selection: $preferences.notchVisibility,
-                                    options: NotchVisibility.allCases, accent: .blue, title: \.title)
-            }
+            Text(preferences.appTheme.explanation)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

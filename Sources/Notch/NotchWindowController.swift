@@ -258,10 +258,17 @@ final class NotchWindowController {
         // No `receive(on:)`: the appearance has to be on the window before the
         // next draw, or the frame's hexes and the glass would be resolved
         // against the appearance the panel is about to stop having.
-        model.$surfaceStyle
-            .removeDuplicates()
-            .sink { [weak self] style in
-                MainActor.assumeIsolated { self?.applyPanelAppearance(style) }
+        //
+        // Both settings arrive together, and the value each one *emitted* is
+        // used rather than read back from the model: `@Published` fires before
+        // the property is set, so reading `model.appTheme` inside the sink
+        // would resolve the previous theme — which is exactly the bug an open
+        // panel showed when the theme changed.
+        Self.appearanceChanges(of: model)
+            .sink { [weak self] theme, style in
+                MainActor.assumeIsolated {
+                    self?.applyPanelAppearance(theme: theme, style: style)
+                }
             }
             .store(in: &cancellables)
 
@@ -275,16 +282,38 @@ final class NotchWindowController {
         .sink { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                self.applyPanelAppearance(self.model.surfaceStyle)
+                self.applyPanelAppearance()
             }
         }
         .store(in: &cancellables)
     }
 
-    private func applyPanelAppearance(_ style: NotchSurfaceStyle) {
-        panel?.appearance = style.panelAppearance(
+    /// The settled theme and surface style, delivered whenever either changes.
+    ///
+    /// `@Published` publishes in `willSet`, so a subscriber that reads the
+    /// property back sees the value being replaced. Combining the two
+    /// publishers hands over the emitted value of the one that changed and the
+    /// current value of the other, which is the pair the appearance is resolved
+    /// from. Kept out of the subscriber so the behaviour can be tested without
+    /// a window.
+    static func appearanceChanges(of model: NotchViewModel)
+        -> AnyPublisher<(AppTheme, NotchSurfaceStyle), Never> {
+        Publishers.CombineLatest(model.$appTheme, model.$surfaceStyle)
+            .removeDuplicates { $0 == $1 }
+            .eraseToAnyPublisher()
+    }
+
+    private func applyPanelAppearance(theme: AppTheme, style: NotchSurfaceStyle) {
+        panel?.appearance = theme.panelAppearance(
+            style: style,
             reduceTransparency: NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
         )
+    }
+
+    /// For the paths that are not a settings change — the first panel, and a
+    /// Reduce Transparency switch — where the model's own values are settled.
+    private func applyPanelAppearance() {
+        applyPanelAppearance(theme: model.appTheme, style: model.surfaceStyle)
     }
 
     func stop() {
@@ -342,7 +371,8 @@ final class NotchWindowController {
             panel.setFrame(frame, display: true)
         } else {
             let panel = NotchPanel(contentRect: frame)
-            panel.appearance = model.surfaceStyle.panelAppearance(
+            panel.appearance = model.appTheme.panelAppearance(
+                style: model.surfaceStyle,
                 reduceTransparency: NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
             )
             let hosting = NotchHostingView(rootView: NotchRootView(model: model))
