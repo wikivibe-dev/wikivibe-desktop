@@ -15,6 +15,14 @@ final class AppThemeTests: XCTestCase {
         return (defaults, name)
     }
 
+    /// `Palette.currentTheme` is process-wide and a `Preferences` write moves
+    /// it. Every test here starts from the shipping default, so a test that
+    /// leaves a theme behind cannot decide what a later one measures.
+    override func tearDown() {
+        Palette.currentTheme = .black
+        super.tearDown()
+    }
+
     func testThreeThemesHaveDistinctTitlesAndFills() {
         XCTAssertEqual(AppTheme.allCases, [.black, .gray, .white])
         let titles = AppTheme.allCases.map(\.title)
@@ -63,6 +71,9 @@ final class AppThemeTests: XCTestCase {
         let (defaults, name) = makeDefaults()
         defer { defaults.removePersistentDomain(forName: name) }
 
+        let original = Palette.currentTheme
+        defer { Palette.currentTheme = original }
+
         XCTAssertEqual(Preferences(defaults: defaults).appTheme, .black)
         Preferences(defaults: defaults).appTheme = .white
         XCTAssertEqual(Preferences(defaults: defaults).appTheme, .white)
@@ -82,5 +93,59 @@ final class AppThemeTests: XCTestCase {
         Palette.currentTheme = .black
         XCTAssertEqual(Palette.notch, Color.black)
         XCTAssertEqual(Palette.card, Color.black)
+    }
+
+    /// The account window redraws on `objectWillChange`, which fires before the
+    /// property is set. The palette therefore has to move in `didSet`, or a view
+    /// evaluated on that notification would paint the previous theme.
+    func testChangingThePreferenceMovesThePaletteImmediately() {
+        let original = Palette.currentTheme
+        defer { Palette.currentTheme = original }
+        let (defaults, name) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
+
+        let preferences = Preferences(defaults: defaults)
+        preferences.appTheme = .white
+        XCTAssertEqual(Palette.currentTheme, .white)
+        preferences.appTheme = .gray
+        XCTAssertEqual(Palette.currentTheme, .gray)
+    }
+
+    /// `@Published` publishes in `willSet`, so a subscriber that read the model
+    /// back would resolve the previous theme — the reported bug: an open panel
+    /// kept the old look until it was reopened.
+    func testAppearanceChangesCarryTheEmittedValueNotTheStaleModel() {
+        let model = NotchViewModel()
+        var seen: [(AppTheme, NotchSurfaceStyle)] = []
+        let subscription = NotchWindowController.appearanceChanges(of: model)
+            .sink { seen.append($0) }
+        defer { subscription.cancel() }
+
+        model.appTheme = .white
+        XCTAssertEqual(seen.last?.0, .white, "the new theme never reached the panel")
+        XCTAssertEqual(seen.last?.1, model.surfaceStyle)
+
+        model.surfaceStyle = .solid
+        XCTAssertEqual(seen.last?.0, .white)
+        XCTAssertEqual(seen.last?.1, .solid)
+    }
+
+    /// The same thing on a real panel: an open one repaints when the theme
+    /// changes, without being closed and reopened.
+    func testAnOpenPanelRepaintsWhenTheThemeChanges() {
+        let original = Palette.currentTheme
+        defer { Palette.currentTheme = original }
+
+        let controller = NotchWindowController()
+        controller.show()
+        defer { controller.stop() }
+
+        controller.model.appTheme = .white
+        XCTAssertEqual(controller.panelContentViewForTesting?.window?.appearance?.name, .aqua,
+                       "the open panel kept the previous appearance")
+
+        controller.model.appTheme = .gray
+        XCTAssertEqual(controller.panelContentViewForTesting?.window?.appearance?.name, .darkAqua,
+                       "the open panel kept the previous appearance")
     }
 }

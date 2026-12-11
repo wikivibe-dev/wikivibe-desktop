@@ -303,8 +303,16 @@ final class Preferences: ObservableObject {
     }
 
     /// The colour family of every surface: notch, tooltips and account window.
+    ///
+    /// The palette is updated here, in `didSet`, rather than only when the
+    /// windows are reapplied: the account window redraws on this object's
+    /// `objectWillChange`, which fires *before* the property is set, so a view
+    /// that read a stale palette would keep the previous theme on screen.
     @Published var appTheme: AppTheme {
-        didSet { defaults.set(appTheme.rawValue, forKey: Keys.appTheme) }
+        didSet {
+            defaults.set(appTheme.rawValue, forKey: Keys.appTheme)
+            Palette.currentTheme = appTheme
+        }
     }
 
     @Published var watchLimit: Double {
