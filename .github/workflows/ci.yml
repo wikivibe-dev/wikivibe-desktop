@@ -2,15 +2,7 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches: ['**']
-    paths:
-      - Sources/**
-      - Tests/**
-      - project.yml
-      - Package.resolved
-      - Makefile
-      - .github/workflows/ci.yml
+  workflow_dispatch:
 
 permissions:
   contents: read
