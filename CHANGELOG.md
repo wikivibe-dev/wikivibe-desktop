@@ -1,6 +1,8 @@
 # Changelog
 
 ## 0.1.0 — unreleased
+- Require Developer ID signatures and Apple notarization before publishing new Sparkle updates. Local DMGs remain ad-hoc.
+
 ### Preview 30 — themes
 - Added three themes — black, gray and white — chosen in **Customize window**. The choice repaints the notch, its hover cards and the account window and survives a restart; black is the default and keeps the existing look unchanged.
 - Gray pins a dark appearance with lighter secondary ink so the neutral surface stays readable; white pins the light appearance. Liquid Glass keeps following the Mac in the black theme.
