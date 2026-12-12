@@ -31,6 +31,8 @@ final class WikiVibeAuthCoordinator: ObservableObject {
     /// The account's money, when the server has been asked and answered. Nil
     /// while unknown — the window shows nothing rather than a zero it invented.
     @Published private(set) var wallet: WikiVibeWallet?
+    @Published private(set) var spending: AccountSpending?
+    private var lastSpendingRequest: ContinuousClock.Instant?
     /// True while a sign-in or sign-out is in flight, so buttons can disable.
     @Published private(set) var isBusy = false
     /// True while the balance is being fetched, so the window can say so.
@@ -190,6 +192,7 @@ final class WikiVibeAuthCoordinator: ObservableObject {
             wallet = result
             walletError = nil
             notice = nil
+            if walletIsVisible { refreshSpending(for: current) }
         } catch WikiVibeAuthError.sessionExpired {
             guard session == current else { return }
             await forgetLocalSession()
@@ -197,6 +200,21 @@ final class WikiVibeAuthCoordinator: ObservableObject {
             guard session == current else { return }
             wallet = nil
             walletError = error.localizedDescription
+        }
+    }
+
+    private var spendingTask: Task<Void, Never>?
+
+    private func refreshSpending(for current: WikiVibeSession) {
+        guard spendingTask == nil else { return }
+        if let lastSpendingRequest, lastSpendingRequest.duration(to: .now) < .seconds(60) { return }
+        lastSpendingRequest = .now
+        let generation = sessionGeneration
+        spendingTask = Task {
+            let result = try? await api.spending(for: current)
+            guard generation == sessionGeneration, !Task.isCancelled else { return }
+            spending = result
+            spendingTask = nil
         }
     }
 
@@ -412,6 +430,10 @@ final class WikiVibeAuthCoordinator: ObservableObject {
         // after sign-out would keep showing a balance for an account the app no
         // longer has a session for.
         wallet = nil
+        spendingTask?.cancel()
+        spendingTask = nil
+        lastSpendingRequest = nil
+        spending = nil
         walletError = nil
         state = .signedOut
     }

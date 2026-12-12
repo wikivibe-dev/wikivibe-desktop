@@ -307,6 +307,9 @@ struct WikiVibeAccountView: View {
                         amountRow(L10n.t("Regular"), wallet.regularText, emphasized: true)
                         if let bonus = wallet.bonusText { amountRow(L10n.t("Bonus"), bonus) }
                         if let frozen = wallet.frozenText { amountRow(L10n.t("On hold"), frozen) }
+                        Divider()
+                        amountRow(L10n.t("Spent today"), wallet.spendingText(auth.spending?.today))
+                        amountRow(L10n.t("Total spent"), wallet.spendingText(auth.spending?.total))
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 } else if let error = auth.walletError {

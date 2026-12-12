@@ -35,6 +35,12 @@ struct WikiVibeWallet: Equatable {
         return number
     }
 
+    func spendingText(_ value: Double?) -> String {
+        guard let value else { return "—" }
+        if value > 0 && value < 0.01 { return "< " + amount(0.01) }
+        return amount(value)
+    }
+
     var regularText: String { amount(regular) }
 
     /// The bonus row is only shown when the server actually reported one.

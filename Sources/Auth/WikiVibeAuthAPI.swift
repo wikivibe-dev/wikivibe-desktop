@@ -12,7 +12,18 @@ protocol WikiVibeAuthAPIInterface: Sendable {
     func refresh(using session: WikiVibeSession) async throws -> WikiVibeSession
     func account(for session: WikiVibeSession) async throws -> WikiVibeAccount
     func wallet(for session: WikiVibeSession) async throws -> WikiVibeWallet
+    func spending(for session: WikiVibeSession) async throws -> AccountSpending
     func revoke(refreshToken: String) async
+}
+
+struct AccountSpending: Decodable, Sendable {
+    let today: Double?
+    let total: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case today = "today_actual_cost"
+        case total = "total_actual_cost"
+    }
 }
 
 /// The server half of sign-in: build the authorization URL, exchange the code,
@@ -261,6 +272,10 @@ struct WikiVibeAuthAPI: WikiVibeAuthAPIInterface {
     }
 
     // MARK: - Transport
+
+    func spending(for session: WikiVibeSession) async throws -> AccountSpending {
+        try await get(path: "/api/v1/usage/dashboard/stats", token: session.accessToken)
+    }
 
     private func get<Payload: Decodable>(path: String, token: String?) async throws -> Payload {
         var request = URLRequest(url: WikiVibeAuthContract.api.appendingPathComponent(path))

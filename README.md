@@ -21,7 +21,7 @@ WikiVibe — приложение для macOS с виджетом у края �
 - Карточка «API-ключи»: ключи авторизованного аккаунта, выбор адреса API и настройка Codex, oh-my-pi, OpenCode, Claude Code, Pi, Qwen Code и Droid с предпросмотром и подтверждением. Отдельный блок устанавливает выбранного агента официальной командой и настраивает его с выбранным ключом и доступными моделями.
 - TPS моделей: в «Виджет и язык» выберите модели публичного каталога. **Виджет с балансом остаётся один**; TPS, TTFT и дата выбранных моделей показываются только в его всплывающей карточке при наведении. Длинный список прокручивается внутри карточки. TPS — средний `output_tokens / полное время запроса` за 24 часа, включая ожидание первого токена. Это публичный standard-трафик шлюза, не скорость вашего запроса. Reasoning включён только в объёме, сообщённом провайдером. Только выбранные модели опрашиваются последовательно раз в 5 минут, не чаще раза в минуту на модель; каталог кэшируется на час. Отсутствующие или устаревшие метрики — `—`. Запросы без авторизации и без генерации.
 
-Виджет показывает аккаунт, баланс и выбранную публичную статистику TPS моделей. Расходы аккаунта и его статистика использования не читаются. Кнопка «Открыть сайт» ведёт в панель `api.wikivibe.dev`, у которой своя сессия в браузере; вход в приложении её не создаёт, поэтому сайт может попросить пароль — это не сброс входа в приложении.
+Карточка «Баланс» показывает расходы всего аккаунта за сегодня и за всё время. День определяет сервер. Статистика обновляется при открытом окне не чаще раза в минуту. Прочерк означает, что сумма недоступна. «Открыть сайт» ведёт в `api.wikivibe.dev`, где может потребоваться отдельный вход.
 
 ### Настройка окна аккаунта
 
@@ -141,7 +141,7 @@ Updater проверяет и подписанный appcast, и архив об
 1. Зарегистрирован настольный публичный клиент `desktop`; подтверждены возврат из браузера и обмен кода на токены.
 2. Определены идентификатор аккаунта, сроки действия токенов, ротация при обновлении и отзыв отдельной сессии.
 
-Что осталось — только если понадобятся баланс и расходы (сейчас вне объёма): валюта и точность, период и часовой пояс, область аккаунта или ключа, ошибки и ограничения опроса. Это предложение, а не действующий контракт, и приложение эти методы не вызывает.
+Текущий клиентский контракт расходов описан в [specs/README.md](specs/README.md). Предложение в разделе 3 серверной спецификации не используется.
 
 Ключи inference API и токены сессии аккаунта — разные учётные данные. Защищённый API-ключом метод `/v1/usage?days=7` не заменяет контракт для сессии аккаунта.
 
@@ -192,7 +192,7 @@ WikiVibe is a macOS app with a screen-edge widget and a menu-bar entry.
 - API keys card: keys from the signed-in account, API address selection, and Codex, oh-my-pi, OpenCode, Claude Code, Pi, Qwen Code and Droid setup with preview and confirmation. It can also install a selected supported agent through its official installer, then rechecks the preview before writing the selected key and models to that agent only.
 - Model TPS: select public-catalog models under Widget and language. **There is only one balance widget**; selected models' TPS, TTFT and date appear only in its hover card, with internal scrolling for long lists. TPS is the mean per-request `output_tokens / full request duration` over 24 hours, including first-token waiting. This is public standard gateway traffic, not your request's speed. Reasoning is included only as reported by the provider. Only selected models are polled sequentially every 5 minutes, at most once a minute per model; the catalog is cached for an hour. Missing or stale metrics show `—`. No authentication or inference is used.
 
-The widget shows the account, balance and selected public model TPS statistics. Account spending and usage statistics are not read. “Open the website” leads to the `api.wikivibe.dev` panel, which keeps its own session in the browser; signing in here does not create it, so the site may ask for a password — that is not the app's session being lost.
+Balance shows actual account spending today (server day) and all time. Spending refreshes at most once a minute while the window is open. A dash means unavailable. “Open the website” opens `api.wikivibe.dev`, which may require a separate sign-in.
 
 ### Customize the account window
 
@@ -311,7 +311,7 @@ Done:
 1. The public desktop client `desktop` is registered; browser return and token exchange are confirmed.
 2. Account identity, token expiry, refresh rotation and session-specific revocation are defined.
 
-What remains — only if balance and spending are wanted, which is out of scope today: currency and precision, reporting period and timezone, account/key scope, errors and polling limits. That is a proposal, not an existing contract, and the app calls none of those routes.
+See [specs/README.md](specs/README.md) for current spending behavior, not the proposal in section 3 of the backend specification.
 
 Inference API keys are not account-session tokens. The API-key-protected `/v1/usage?days=7` endpoint is not a substitute for an account-session contract.
 
@@ -362,7 +362,7 @@ WikiVibe 是一款 macOS 应用，提供屏幕边缘小组件和菜单栏入口�
 - API 密钥卡片：读取已登录账号的密钥，选择 API 地址，为 Codex、oh-my-pi、OpenCode、Claude Code、Pi、Qwen Code 和 Droid 配置密钥与模型，写入前预览并确认。也可通过官方安装程序安装所选代理；安装后会重新检查预览，并只向该代理写入所选密钥和模型。
 - 模型 TPS：在“小组件与语言”中选择公开目录中的模型。**始终只有一个余额小组件**；所选模型的 TPS、TTFT 和日期仅在该小组件的悬浮卡片中显示，长列表可在卡片内滚动。TPS 是过去 24 小时每次请求的 `output_tokens / 完整请求时间` 的平均值，包含首令牌等待。这是网关的公开 standard 流量，而非当前请求速度。推理令牌以提供商报告为准。仅每 5 分钟依次查询所选模型，每个模型至少间隔一分钟；目录缓存一小时。缺失或过期指标显示 `—`。无需身份验证，也不执行生成。
 
-小组件显示账号、余额和所选模型的公开 TPS 统计。不读取账号支出或使用统计。“打开网站”跳转到 `api.wikivibe.dev` 面板，它在浏览器里有自己的会话；在这里登录不会创建那个会话，所以网站可能要求输入密码——这不是应用里的登录被清除。
+余额卡片显示整个账号今日（按服务器日期）和累计实际支出。窗口打开时最多每分钟刷新一次。破折号表示暂无数据。“打开网站”跳转到 `api.wikivibe.dev`，可能需要单独登录。
 
 ### 自定义账号窗口
 

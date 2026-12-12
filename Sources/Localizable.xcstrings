@@ -1,6 +1,8 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Spent today": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Расходы сегодня"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"今日支出"}}}},
+    "Total spent": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Расходы за всё время"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"累计支出"}}}},
     "Theme": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Тема"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"主题"}}}},
     "Black": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Чёрная"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"黑色"}}}},
     "Gray": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Серая"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"灰色"}}}},

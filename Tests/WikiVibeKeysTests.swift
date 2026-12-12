@@ -484,6 +484,10 @@ private final class KeysStore: WikiVibeSessionStoreInterface {
 }
 
 private actor KeysAuthFixture: WikiVibeAuthAPIInterface {
+    func spending(for session: WikiVibeSession) async throws -> AccountSpending {
+        AccountSpending(today: nil, total: nil)
+    }
+
     nonisolated let initial = WikiVibeSession(accessToken: "initial-access", refreshToken: "initial-refresh", expiresIn: 3600,
                                               account: WikiVibeAccount(id: 7, username: "fixture", email: ""))
     let refreshStarted: XCTestExpectation?

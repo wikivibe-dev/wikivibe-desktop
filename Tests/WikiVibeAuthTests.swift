@@ -620,6 +620,20 @@ private final class StubSessionStore: WikiVibeSessionStoreInterface {
     }
 }
 
+final class AccountSpendingTests: XCTestCase {
+    func testActualCostIsNotListPriceAndMissingIsNotZero() throws {
+        let wallet = WikiVibeWallet(regular: 1, bonus: nil, frozen: nil, currencyName: "USD", currencySymbol: "$")
+        let data = Data(#"{"today_actual_cost":0,"total_cost":42}"#.utf8)
+        let costs = try JSONDecoder().decode(AccountSpending.self, from: data)
+        XCTAssertEqual(wallet.spendingText(costs.today), "$0.00")
+        XCTAssertEqual(wallet.spendingText(costs.total), "—")
+        let small = Data(#"{"today_actual_cost":0.001,"total_actual_cost":2.45}"#.utf8)
+        let paid = try JSONDecoder().decode(AccountSpending.self, from: small)
+        XCTAssertEqual(wallet.spendingText(paid.today), "< $0.01")
+        XCTAssertEqual(wallet.spendingText(paid.total), "$2.45")
+    }
+}
+
 /// An auth API whose answers each test chooses.
 private final class StubAuthAPI: WikiVibeAuthAPIInterface, @unchecked Sendable {
     let account: WikiVibeAccount
@@ -634,6 +648,10 @@ private final class StubAuthAPI: WikiVibeAuthAPIInterface, @unchecked Sendable {
     private(set) var revokedRefreshTokens: [String] = []
 
     init(account: WikiVibeAccount) { self.account = account }
+
+    func spending(for session: WikiVibeSession) async throws -> AccountSpending {
+        AccountSpending(today: 1, total: 2)
+    }
 
     func authorizationURL(pkce: WikiVibePKCE, redirectURI: String) throws -> URL {
         var url = URLComponents(string: "https://auth.example.invalid/login")!
