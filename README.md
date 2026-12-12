@@ -117,7 +117,7 @@ make run
 
 Для публикации новый build number сначала собирается и загружается в GitHub Release, затем workflow обновляет signed appcast. Приватный Sparkle Ed25519 seed хранится только в GitHub Actions secret `SPARKLE_PRIVATE_KEY`; в приложении находится только открытый ключ. Существующие пользователи должны один раз установить сборку с updater вручную; после этого обновления идут одной кнопкой.
 
-`make build` остаётся неподписанной отладочной сборкой. DMG использует локальную ad-hoc-подпись, а не Developer ID; проверки Apple (notarization) нет. Для этой сборки Hardened Runtime отключён: без Team ID его проверка библиотек блокирует Sparkle при запуске на Apple Silicon. Отладочные entitlements не добавляются; упаковка проверяет флаги подписи обеих архитектур. Это настройка приложения, а не отключение защиты macOS. Если macOS блокирует доверенную копию, после попытки запуска используйте «Системные настройки → Конфиденциальность и безопасность → Всё равно открыть». Не отключайте Gatekeeper целиком. GitHub Release и signed appcast публикуются workflow только после повышения build number.
+Для локальной проверки используйте `make build` (без подписи) или `make dmg` (ad-hoc без Hardened Runtime и нотаризации). Для новых публикаций через Sparkle обязательны [Developer ID и нотаризация](docs/developer-id.md). При первом переходе с ad-hoc macOS может запросить доступ к Связке ключей.
 
 `Sources/App/AppDelegate.swift` запускает интерфейс WikiVibe и вход в аккаунт. Поиск аккаунтов сторонних сервисов, наблюдение за агентами, индексация локальных расходов, сервис связи с телефоном и миграция учётных данных не запускаются. Updater обращается только к подписанному публичному appcast и не включает системный профиль. Отрисовка не обращается к механизму обнаружения аккаунтов. При создании настроек не читается конфигурация LM Studio и не переносятся старые ключи пользовательских API в Keychain.
 
@@ -288,7 +288,7 @@ After installing a build with the updater, the app checks the signed Sparkle fee
 
 For publication, a new build number is built and uploaded to a GitHub Release first; the workflow then advances the signed appcast. The private Sparkle Ed25519 seed exists only in the GitHub Actions secret `SPARKLE_PRIVATE_KEY`; the app contains only the public key. Existing users must install one updater-enabled build manually; after that, updates are one click.
 
-`make build` remains an unsigned debug build. The DMG uses local ad-hoc signing, not Developer ID, and is not notarized by Apple. Hardened Runtime is disabled for this build: without a Team ID, its library validation blocks Sparkle at launch on Apple Silicon. Debug entitlements are not injected; packaging checks both architectures' signature flags. This is an app build policy, not an OS security override. If macOS blocks a trusted copy, attempt to launch it and use System Settings → Privacy & Security → Open Anyway. Do not disable Gatekeeper globally. GitHub Release and the signed appcast are published by the workflow only after the build number is increased.
+Use `make build` for unsigned debug builds or `make dmg` for local ad-hoc builds without hardened runtime or notarization. New Sparkle releases require [Developer ID signing and notarization](docs/developer-id.md). The first upgrade from ad-hoc may prompt for Keychain access.
 
 `Sources/App/AppDelegate.swift` starts the WikiVibe interface and account sign-in. It does not start third-party provider discovery, agent monitors, local cost indexing, phone-link services or credential migration. The updater contacts only the signed public appcast and does not send a system profile. Rendering does not call account discovery. Preference initialization does not read LM Studio configuration or migrate legacy endpoint keys into Keychain.
 
@@ -454,7 +454,7 @@ make run
 
 `make dmg` 为 Intel 与 Apple Silicon 构建通用 Release，并生成 `build/WikiVibe.dmg`。在 macOS 15 或更新版本上安装时，打开磁盘映像，退出已运行的 WikiVibe，将 `WikiVibe.app` 拖到 `Applications`（应用程序）快捷方式。弹出映像后，从“应用程序”启动。代理配置需要另行安装 Node.js 22+，DMG 不包含 Node.js。
 
-`make build` 仍生成未签名的调试版本。DMG 使用本地 ad-hoc 签名，而非 Developer ID，且未经过 Apple 公证。此构建关闭 Hardened Runtime：缺少 Team ID 时，其库验证会在 Apple Silicon 上阻止 Sparkle 加载。构建不注入调试 entitlements，打包会检查两种架构的签名标志。这是应用的构建策略，不会关闭系统安全保护。如果 macOS 阻止可信副本，请先尝试启动，再到“系统设置 → 隐私与安全性 → 仍要打开”允许运行。不要全局禁用 Gatekeeper。
+本地调试使用 `make build`（未签名）或 `make dmg`（临时签名，未启用强化运行时，未经公证）。新的 Sparkle 发布需要 [Developer ID 签名和公证](docs/developer-id.md)。首次从临时签名版本升级时，系统可能会请求访问钥匙串。
 
 安装带有更新器的版本后，应用在启动时及每六小时检查签名的 Sparkle 更新源。在设置或小组件中点击“更新”，即可下载、验证、安装并重启；不会未经同意自动安装，也不会发送系统配置资料。旧版本用户需先手动安装一次带更新器的版本。
 

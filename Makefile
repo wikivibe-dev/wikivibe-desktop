@@ -1,5 +1,5 @@
 # Native macOS development and local ad-hoc DMG packaging.
-# Developer ID and notarization are not configured; signed updates use GitHub Actions.
+# Distribution uses scripts/developer-id.sh after make release.
 ifeq (,$(DEVELOPER_DIR))
 ifneq (,$(wildcard /Applications/Xcode.app/Contents/Developer))
 export DEVELOPER_DIR := /Applications/Xcode.app/Contents/Developer
@@ -41,16 +41,7 @@ dmg: release
 	@set -eu; \
 		stage=$$(mktemp -d "$(DERIVED_DATA)/dmg.XXXXXX"); \
 		trap 'rm -rf "$$stage"' EXIT; \
-		ditto "$(RELEASE_APP)" "$$stage/WikiVibe.app"; \
-		licenses="$$stage/WikiVibe.app/Contents/Resources/DependencyLicenses"; \
-		mkdir -p "$$licenses"; \
-		ditto LICENSE "$$licenses/WikiVibe-MIT.txt"; \
-		for notice in "$(DERIVED_DATA)"/SourcePackages/checkouts/*/LICENSE* "$(DERIVED_DATA)"/SourcePackages/checkouts/*/NOTICE*; do \
-			[ -f "$$notice" ] || continue; \
-			package=$$(basename "$$(dirname "$$notice")"); \
-			mkdir -p "$$licenses/$$package"; \
-			ditto "$$notice" "$$licenses/$$package/$$(basename "$$notice")"; \
-		done; \
+		bash scripts/stage-app.sh "$(RELEASE_APP)" "$(DERIVED_DATA)" "$$stage"; \
 		codesign --force --sign - --options 0 "$$stage/WikiVibe.app"; \
 		codesign --verify --deep --strict --all-architectures "$$stage/WikiVibe.app"; \
 		for arch in x86_64 arm64; do \
@@ -60,7 +51,6 @@ dmg: release
 				*) printf '%s\n' "Unexpected $$arch signing policy: $$signature" >&2; exit 1 ;; \
 			esac; \
 		done; \
-		ln -s /Applications "$$stage/Applications"; \
 		hdiutil create -ov -volname WikiVibe -fs HFS+ -format UDZO -srcfolder "$$stage" "$(DMG)"
 	hdiutil verify "$(DMG)"
 
