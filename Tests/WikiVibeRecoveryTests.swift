@@ -1,3 +1,4 @@
+import Combine
 import XCTest
 @testable import Codenotch
 
@@ -35,6 +36,51 @@ final class WikiVibeRecoveryTests: XCTestCase {
     }
     private var profile: RecoveryTransport.Step {
         .json("/api/v1/user/profile", #"{"code":0,"data":{"balance":7.5,"bonus_balance":0}}"#)
+    }
+
+    func testSpendingUsesAccountTotalsAndClearsOnSignOut() async {
+        let (auth, _) = coordinator(steps: [
+            me, settings, profile,
+            settings, profile,
+            .json("/api/v1/usage/dashboard/stats", #"{"code":0,"data":{"today_actual_cost":0,"total_actual_cost":3.25,"total_cost":10}}"#),
+            settings, profile, .json("/api/v1/auth/logout", #"{"code":0}"#)
+        ])
+        await auth.restore()
+        auth.stopWalletPolling()
+        XCTAssertNil(auth.spending)
+
+        let loaded = expectation(description: "Account spending available")
+        let subscription = auth.$spending.compactMap { $0 }.first().sink { _ in loaded.fulfill() }
+        defer { subscription.cancel() }
+        auth.setWalletVisible(true)
+        await auth.loadWallet()
+        await fulfillment(of: [loaded], timeout: 2)
+        XCTAssertEqual(auth.spending?.today, 0)
+        XCTAssertEqual(auth.spending?.total, 3.25)
+
+        // Another wallet refresh within a minute must not reload spending.
+        await auth.loadWallet()
+        await auth.signOut()
+        XCTAssertNil(auth.spending)
+        XCTAssertEqual(auth.state, .signedOut)
+        XCTAssertEqual(transport.remaining, 0)
+    }
+
+    func testMissingDashboardDoesNotBreakBalanceOrSession() async {
+        let (auth, _) = coordinator(steps: [
+            me, settings, profile, .response("/api/v1/usage/dashboard/stats", 404, "")
+        ])
+        let finished = expectation(description: "Spending request settled")
+        let subscription = auth.$spending.dropFirst().first().sink { _ in finished.fulfill() }
+        defer { subscription.cancel() }
+        auth.setWalletVisible(true)
+        await auth.restore()
+        auth.stopWalletPolling()
+        await fulfillment(of: [finished], timeout: 2)
+        XCTAssertNil(auth.spending)
+        XCTAssertEqual(auth.wallet?.regularText, "$7.50")
+        XCTAssertEqual(auth.state, .signedIn(account))
+        XCTAssertEqual(transport.remaining, 0)
     }
 
     func testOfflineThenStringCode401RenewsAndLoadsBalance() async {
@@ -146,6 +192,11 @@ private final class RecoveryProtocol: URLProtocol, @unchecked Sendable {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
+        if request.url?.path == "/api/v1/usage/dashboard/stats" {
+            XCTAssertEqual(request.httpMethod, "GET")
+            XCTAssertNil(request.url?.query)
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer old-access")
+        }
         guard let step = Self.transport?.next() else {
             XCTFail("Unexpected recovery request")
             client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
