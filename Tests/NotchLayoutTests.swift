@@ -1286,6 +1286,50 @@ final class TooltipEndroomTests: XCTestCase {
     }
 }
 
+final class WikiVibeHoverTests: XCTestCase {
+    func testZeroMetricReplacesBalanceWithoutChangingHeadline() {
+        let balance = LimitWindow(id: "balance", label: "Balance", usedText: "$12")
+        var snapshot = ProviderSnapshot(id: "wikivibe", displayName: "WikiVibe", glyph: .claude,
+                                        fidelity: .official, status: .ok, windows: [balance])
+        XCTAssertEqual(snapshot.hoverBody, .empty)
+        snapshot.hoverMetric = LimitWindow(id: "requests", label: "Requests", usedText: "0")
+        XCTAssertEqual(snapshot.hoverBody, .metric(label: "Requests", value: "0"))
+        XCTAssertEqual(snapshot.headline, balance)
+        snapshot.windows = []
+        XCTAssertNil(snapshot.headline)
+        XCTAssertEqual(snapshot.hoverBody, .metric(label: "Requests", value: "0"))
+        snapshot.hoverMetric = nil
+        XCTAssertEqual(snapshot.hoverBody, .empty)
+    }
+
+    func testAbsentMetricLeavesOnlyHeaderSpeedsAndOneActionLine() {
+        let header = 2 * NotchLayout.cardPadding + max(NotchLayout.glyphSize, NotchLayout.cardTitleLineHeight)
+        for speeds in [0, 1, 50] {
+            let bare = header + NotchLayout.serverPerformanceHeight(rowCount: speeds)
+                + NotchLayout.topUpButtonTopGap + NotchLayout.topUpButtonHeight
+            for windows in [0, 1] {
+                func height(_ body: ProviderSnapshot.HoverBody) -> CGFloat {
+                    NotchLayout.cardHeight(windowCount: windows, statusMessage: "No reading",
+                                           compactRowCount: windows, hasTopUpAction: true,
+                                           hoverBody: body, serverPerformanceRowCount: speeds)
+                }
+                XCTAssertEqual(height(.empty), bare, accuracy: 0.001)
+                XCTAssertEqual(height(.metric(label: "Requests", value: "0")),
+                               bare + NotchLayout.headerToBlock + NotchLayout.cardBodyLineHeight, accuracy: 0.001)
+            }
+        }
+    }
+
+    func testOtherProvidersKeepTheirStatusAndWindows() {
+        var snapshot = ProviderSnapshot(id: "claude", displayName: "WikiVibe", glyph: .claude,
+                                        fidelity: .official, status: .needsAuth, windows: [])
+        snapshot.hoverMetric = LimitWindow(id: "requests", label: "Requests", usedText: "0")
+        XCTAssertEqual(snapshot.hoverBody, .standard)
+        snapshot.windows = [LimitWindow(id: "session", label: "Session", usedFraction: 0.5)]
+        XCTAssertEqual(snapshot.hoverBody, .standard)
+    }
+}
+
 /// A card with no readings shows a status message instead, and the budget used
 /// to reserve one line for it whatever it said. The longest of them takes
 /// three, so the card came up short and clipped the part that says what to do —

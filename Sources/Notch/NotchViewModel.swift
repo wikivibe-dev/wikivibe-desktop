@@ -1290,6 +1290,7 @@ final class NotchViewModel: ObservableObject {
                 compactRowCount: snapshot.compactRowCount,
                 showsDeepSeekPricing: deepSeekPricingEnabled,
                 hasTopUpAction: topUpAction(for: snapshot) != nil,
+                hoverBody: snapshot.hoverBody,
                 serverPerformanceRowCount: snapshot.serverPerformanceRows.count)
         }.max() ?? 0
     }

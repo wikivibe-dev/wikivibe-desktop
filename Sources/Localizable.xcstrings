@@ -1,6 +1,36 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Statistics": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Статистика"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"统计"}}}},
+    "Spent this month": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Расходы за месяц"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"本月支出"}}}},
+    "Requests today": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Запросов сегодня"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"今日请求数"}}}},
+    "Tokens today": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Токенов сегодня"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"今日令牌数"}}}},
+    "Days remaining": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"На сколько дней хватит"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"预计可用天数"}}}},
+    "Hide metric": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Скрыть показатель"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"隐藏指标"}}}},
+    "Hover metric": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"При наведении"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"悬停指标"}}}},
+    "Period summary": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Итоги за период"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"期间汇总"}}}},
+    "Daily spending": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Расходы по дням"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"每日支出"}}}},
+    "Spending by model": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Расходы по моделям"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"按模型统计支出"}}}},
+    "Token usage": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Использование токенов"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"令牌用量"}}}},
+    "Spending by API key": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Расходы по API-ключам"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"按 API 密钥统计支出"}}}},
+    "Hide card": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Скрыть блок"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"隐藏卡片"}}}},
+    "Period": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Период"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"时间段"}}}},
+    "7 days": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"7 дней"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"7 天"}}}},
+    "30 days": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"30 дней"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"30 天"}}}},
+    "Custom dates": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Свои даты"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"自定义日期"}}}},
+    "From": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"С"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"从"}}}},
+    "To": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"По"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"至"}}}},
+    "Average per request": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Средняя цена запроса"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"每次请求均价"}}}},
+    "Input tokens": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Входящие токены"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"输入令牌"}}}},
+    "Output tokens": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Исходящие токены"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"输出令牌"}}}},
+    "Cache reads": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Чтение из кеша"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"缓存读取"}}}},
+    "Cache writes": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Запись в кеш"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"缓存写入"}}}},
+    "Based on regular balance and average spending over the previous 7 full days.": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Оценка по обычному балансу и средним расходам за 7 полных дней до сегодняшнего."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"基于普通余额和过去七个完整日的平均支出估算。"}}}},
+    "Statistics unavailable": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Статистика недоступна"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"统计暂不可用"}}}},
+    "No activity for these dates": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"За эти даты активности не было"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"所选日期内无活动"}}}},
+    "Date": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Дата"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"日期"}}}},
+    "No API keys": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Нет API-ключей"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"暂无 API 密钥"}}}},
+    "Show more": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Показать ещё"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"显示更多"}}}},
     "Spent today": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Расходы сегодня"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"今日支出"}}}},
     "Total spent": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Расходы за всё время"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"累计支出"}}}},
     "Theme": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Тема"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"主题"}}}},
@@ -33017,6 +33047,7 @@
     "Today": {
       "extractionState": "manual",
       "localizations": {
+        "ru": {"stringUnit":{"state":"translated","value":"Сегодня"}},
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -33430,6 +33461,7 @@
     "Tokens": {
       "extractionState": "manual",
       "localizations": {
+        "ru": {"stringUnit":{"state":"translated","value":"Токены"}},
         "de": {
           "stringUnit": {
             "state": "translated",
@@ -33548,6 +33580,7 @@
     "Requests": {
       "extractionState": "manual",
       "localizations": {
+        "ru": {"stringUnit":{"state":"translated","value":"Запросы"}},
         "de": {
           "stringUnit": {
             "state": "translated",

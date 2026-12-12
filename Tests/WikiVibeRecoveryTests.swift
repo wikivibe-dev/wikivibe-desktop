@@ -38,6 +38,85 @@ final class WikiVibeRecoveryTests: XCTestCase {
         .json("/api/v1/user/profile", #"{"code":0,"data":{"balance":7.5,"bonus_balance":0}}"#)
     }
 
+    func testHoverAndVisibleWalletShareTheSameThrottledDashboard() async {
+        let (auth, _) = coordinator(steps: [
+            me, settings, profile,
+            .json("/api/v1/usage/dashboard/stats", #"{"code":0,"data":{"today_requests":0,"today_tokens":1234}}"#),
+            settings, profile
+        ])
+        let ready = expectation(description: "Hidden wallet received dashboard counters")
+        let subscription = auth.$spending.compactMap { $0 }.first().sink { _ in ready.fulfill() }
+        defer { subscription.cancel() }
+        auth.setHoverSpendingEnabled(true)
+        await auth.restore()
+        auth.stopWalletPolling()
+        await fulfillment(of: [ready], timeout: 2)
+        XCTAssertEqual(auth.spending?.todayRequests, 0)
+        XCTAssertEqual(auth.spending?.todayTokens, 1234)
+        XCTAssertNil(auth.spending?.today)
+        XCTAssertEqual(auth.currentWalletInterval(), WikiVibeAuthCoordinator.walletRefreshInterval)
+        auth.setHoverSpendingEnabled(false)
+        auth.setWalletVisible(true)
+        await auth.loadWallet()
+        XCTAssertEqual(auth.wallet?.regular, 7.5)
+        XCTAssertEqual(transport.remaining, 0)
+    }
+
+    func testReportRetriesOnceAndDoesNotDiscardWalletOnEndpointRefusal() async throws {
+        let path = "/api/v1/usage/stats"
+        let (auth, store) = coordinator(steps: [
+            me, settings, profile, .response(path, 401, ""), refresh, .response(path, 401, ""),
+            .response(path, 403, ""), .json(path, #"{"code":0,"data":{"total_actual_cost":0}}"#)
+        ])
+        await auth.restore()
+        auth.stopWalletPolling()
+        for _ in 0..<2 {
+            do {
+                _ = try await auth.usageTotals(from: "2026-03-01", to: "2026-03-31")
+                XCTFail("A refused report is unavailable")
+            } catch is WikiVibeAuthError {}
+        }
+        let totals = try await auth.usageTotals(from: "2026-03-01", to: "2026-03-31")
+        XCTAssertEqual(totals.actualCost, 0)
+        XCTAssertEqual(store.value?.refreshToken, "new-refresh")
+        XCTAssertEqual(auth.wallet?.regular, 7.5)
+        XCTAssertNil(auth.walletError)
+        XCTAssertEqual(auth.state, .signedIn(account))
+        XCTAssertEqual(transport.remaining, 0)
+    }
+
+    func testEnablingHoverAfterRestoreUsesExistingWalletWithoutAnotherPoll() async {
+        let (auth, _) = coordinator(steps: [
+            me, settings, profile,
+            .json("/api/v1/usage/dashboard/stats", #"{"code":0,"data":{"today_requests":7,"today_tokens":0}}"#)
+        ])
+        await auth.restore()
+        auth.stopWalletPolling()
+        let ready = expectation(description: "Newly selected hover metric available")
+        let subscription = auth.$spending.compactMap { $0 }.first().sink { _ in ready.fulfill() }
+        defer { subscription.cancel() }
+        auth.setHoverSpendingEnabled(true)
+        await fulfillment(of: [ready], timeout: 2)
+        XCTAssertEqual(auth.spending?.todayRequests, 7)
+        XCTAssertEqual(auth.spending?.todayTokens, 0)
+        XCTAssertEqual(transport.remaining, 0)
+    }
+
+    func testExpiredOfflineRestoreCanRenewForReportWithoutLoadingTheWallet() async throws {
+        let (auth, store) = coordinator(expired: true, steps: [
+            .offline("/api/v1/auth/refresh"), refresh,
+            .json("/api/v1/usage/dashboard/models", #"{"code":0,"data":{"models":[{"model":"a","actual_cost":2}]}}"#)
+        ])
+        await auth.restore()
+        auth.stopWalletPolling()
+        let models = try await auth.usageModels(from: "2026-01-01", to: "2026-01-01")
+        XCTAssertEqual(models.first?.actualCost, 2)
+        XCTAssertEqual(store.value?.refreshToken, "new-refresh")
+        XCTAssertNil(auth.wallet)
+        XCTAssertNotNil(auth.notice)
+        XCTAssertEqual(transport.remaining, 0)
+    }
+
     func testSpendingUsesAccountTotalsAndClearsOnSignOut() async {
         let (auth, _) = coordinator(steps: [
             me, settings, profile,

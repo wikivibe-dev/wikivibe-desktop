@@ -409,6 +409,7 @@ enum NotchLayout {
                            showsDeepSeekPricing: Bool = true,
                            costRows: Int = 0,
                            hasTopUpAction: Bool = false,
+                           hoverBody: ProviderSnapshot.HoverBody = .standard,
                            serverPerformanceRowCount: Int = 0) -> CGFloat {
         let header = max(glyphSize, cardTitleLineHeight)
             + (hasPlan ? cardBodyLineHeight : 0)
@@ -422,7 +423,11 @@ enum NotchLayout {
             height += headerToBlock + bodyTextHeight(blockMessage)
         }
 
-        if let localModelName {
+        if case .metric = hoverBody {
+            height += headerToBlock + cardBodyLineHeight
+        } else if hoverBody == .empty {
+            // No window, status placeholder or leading gap.
+        } else if let localModelName {
             // Match RuntimeModelDetails so the panel and hover region fit all
             // rows: the runtime's own, the speed pair, and a logged runtime's
             // ledger lines.

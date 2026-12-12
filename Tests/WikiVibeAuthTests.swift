@@ -627,6 +627,8 @@ final class AccountSpendingTests: XCTestCase {
         let costs = try JSONDecoder().decode(AccountSpending.self, from: data)
         XCTAssertEqual(wallet.spendingText(costs.today), "$0.00")
         XCTAssertEqual(wallet.spendingText(costs.total), "—")
+        XCTAssertNil(costs.todayRequests)
+        XCTAssertNil(costs.todayTokens)
         let small = Data(#"{"today_actual_cost":0.001,"total_actual_cost":2.45}"#.utf8)
         let paid = try JSONDecoder().decode(AccountSpending.self, from: small)
         XCTAssertEqual(wallet.spendingText(paid.today), "< $0.01")
@@ -651,6 +653,18 @@ private final class StubAuthAPI: WikiVibeAuthAPIInterface, @unchecked Sendable {
 
     func spending(for session: WikiVibeSession) async throws -> AccountSpending {
         AccountSpending(today: 1, total: 2)
+    }
+
+    func usageTotals(for session: WikiVibeSession, from: String, to: String, keyID: Int?) async throws -> UsageTotals {
+        throw WikiVibeAuthError.transport("unexpected usage request")
+    }
+
+    func usageTrend(for session: WikiVibeSession, from: String, to: String) async throws -> [UsageDay] {
+        throw WikiVibeAuthError.transport("unexpected usage request")
+    }
+
+    func usageModels(for session: WikiVibeSession, from: String, to: String) async throws -> [UsageModelCost] {
+        throw WikiVibeAuthError.transport("unexpected usage request")
     }
 
     func authorizationURL(pkce: WikiVibePKCE, redirectURI: String) throws -> URL {

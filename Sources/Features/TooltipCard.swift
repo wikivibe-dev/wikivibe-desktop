@@ -1,5 +1,9 @@
 import SwiftUI
 
+extension Notification.Name {
+    static let wikiVibeShowStatistics = Notification.Name("wikiVibeShowStatistics")
+}
+
 /// The regular Liquid Glass material follows the desktop behind it. A dark
 /// system appearance is not a guarantee of a dark result: a light wallpaper
 /// can still make the card pale enough to erase secondary copy. Keep that
@@ -625,6 +629,20 @@ private struct ProviderTooltip: View {
                     .padding(.top, NotchLayout.headerToBlock)
             }
 
+            switch snapshot.hoverBody {
+            case .empty:
+                EmptyView()
+            case let .metric(label, value):
+                SplitRow(leading: label, trailing: value)
+                    .padding(.top, NotchLayout.headerToBlock)
+            case .standard:
+                standardBody
+            }
+        }
+    }
+
+    @ViewBuilder private var standardBody: some View {
+        Group {
             if let message = snapshot.statusMessage {
                 Text(message)
                     .font(Typography.cardBody)
@@ -1134,8 +1152,27 @@ struct TooltipCard: View {
             showsDeepSeekPricing: deepSeekPricingEnabled,
             costRows: costRows,
             hasTopUpAction: onTopUp != nil,
+            hoverBody: snapshot.hoverBody,
             serverPerformanceRowCount: snapshot.serverPerformanceRows.count
         )
+    }
+
+    private func actionButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        let shape = RoundedRectangle(cornerRadius: NotchLayout.topUpButtonCorner, style: .circular)
+        return Button(action: action) {
+            Label(title, systemImage: icon)
+                .font(Typography.cardBody)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity)
+                .frame(height: NotchLayout.topUpButtonHeight)
+                .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Palette.textPrimary)
+        .background { shape.fill(Palette.card).overlay { shape.fill(Color.white.opacity(0.12)) } }
+        .clipShape(shape)
+        .contentShape(shape)
     }
 
     var body: some View {
@@ -1181,30 +1218,18 @@ struct TooltipCard: View {
                         CostSection(model: model, rows: costRows)
                     }
                     if let onTopUp {
-                        let buttonShape = RoundedRectangle(
-                            cornerRadius: NotchLayout.topUpButtonCorner, style: .circular
-                        )
-                        Button(action: onTopUp) {
-                            Label(L10n.t("Top up"), systemImage: "plus.circle.fill")
-                                .font(Typography.cardBody)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: NotchLayout.topUpButtonHeight)
-                                .contentShape(buttonShape)
-                        }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(Palette.textPrimary)
-                        .background {
-                            buttonShape
-                                .fill(Palette.card)
-                                .overlay {
-                                    buttonShape.fill(Color.white.opacity(0.12))
+                        HStack(spacing: Design.px(12)) {
+                            actionButton(L10n.t("Top up"), icon: "plus.circle.fill", action: onTopUp)
+                                .help(L10n.t("Open the WikiVibe top-up page in your browser. The website may ask you to sign in."))
+                                .accessibilityIdentifier("widget.topUp")
+                            if snapshot.id == "wikivibe" {
+                                actionButton(L10n.t("Statistics"), icon: "chart.bar.fill") {
+                                    NotificationCenter.default.post(name: .wikiVibeShowStatistics, object: nil)
                                 }
+                                .accessibilityIdentifier("widget.statistics")
+                            }
                         }
-                        .clipShape(buttonShape)
-                        .contentShape(buttonShape)
                         .padding(.top, NotchLayout.topUpButtonTopGap)
-                        .help(L10n.t("Open the WikiVibe top-up page in your browser. The website may ask you to sign in."))
-                        .accessibilityIdentifier("widget.topUp")
                     }
                 }
                 // An identity, so one provider's rows are never interpolated

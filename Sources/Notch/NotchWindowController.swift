@@ -1287,6 +1287,7 @@ final class NotchWindowController {
             compactRowCount: snapshot.compactRowCount,
             showsDeepSeekPricing: model.deepSeekPricingEnabled,
             hasTopUpAction: model.topUpAction(for: snapshot) != nil,
+            hoverBody: snapshot.hoverBody,
             serverPerformanceRowCount: snapshot.serverPerformanceRows.count
         )
         // Across the stack the region is the card, its tail, and the gap the

@@ -344,6 +344,11 @@ final class Preferences: ObservableObject {
         didSet { L10n.apply(language) }
     }
 
+    @Published var dashboardTab: DashboardTab = .account
+    @Published var hoverStatistic: HoverStatistic {
+        didSet { defaults.set(hoverStatistic.rawValue, forKey: Keys.hoverStatistic) }
+    }
+
     @Published var accountWindowLayout: AccountWindowLayout {
         didSet {
             if let data = try? JSONEncoder().encode(accountWindowLayout) {
@@ -530,6 +535,7 @@ final class Preferences: ObservableObject {
     private let defaults: UserDefaults
     private enum Keys {
         static let accountWindowLayout = "accountWindowLayout"
+        static let hoverStatistic = "widget.hoverStatistic"
         /// The old off-list. Kept so a 1.9 install can invert it once.
         static let disconnected = "hiddenProviders"
         static let connected = "connectedProviders"
@@ -930,6 +936,8 @@ final class Preferences: ObservableObject {
         // Absent means never chosen, which is follow-the-Mac.
         self.language = defaults.string(forKey: L10n.languageDefaultsKey)
             .flatMap(AppLanguage.init(rawValue:)) ?? .system
+        self.hoverStatistic = defaults.string(forKey: Keys.hoverStatistic)
+            .flatMap(HoverStatistic.init(rawValue:)) ?? .spent
         self.accountWindowLayout = defaults.data(forKey: Keys.accountWindowLayout)
             .flatMap { try? JSONDecoder().decode(AccountWindowLayout.self, from: $0) }
             ?? AccountWindowLayout()

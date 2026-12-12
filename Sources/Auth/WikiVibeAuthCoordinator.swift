@@ -66,6 +66,7 @@ final class WikiVibeAuthCoordinator: ObservableObject {
 
     /// True while the account window is on screen, which shortens the poll.
     private var walletIsVisible = false
+    private var hoverSpendingEnabled = false
 
     private let api: WikiVibeAuthAPIInterface
     private let store: WikiVibeSessionStoreInterface
@@ -122,6 +123,7 @@ final class WikiVibeAuthCoordinator: ObservableObject {
             return
         }
         session = stored
+        let generation = sessionGeneration
         // The account view can request a balance while restoration is awaiting
         // the network. Do not rotate the same refresh token concurrently.
         isLoadingWallet = true
@@ -148,15 +150,18 @@ final class WikiVibeAuthCoordinator: ObservableObject {
         state = .signedIn(current.account)
         do {
             let account = try await api.account(for: current)
-            guard session == current else { return }
+            guard generation == sessionGeneration else { return }
             state = .signedIn(account)
             notice = nil
         } catch WikiVibeAuthError.sessionExpired {
-            guard session == current else { return }
-            await forgetLocalSession()
-            return
+            guard generation == sessionGeneration else { return }
+            // A concurrent account read may already have rotated this credential.
+            if session == current {
+                await forgetLocalSession()
+                return
+            }
         } catch {
-            guard session == current else { return }
+            guard generation == sessionGeneration else { return }
             notice = L10n.t("Signed in, but the session could not be confirmed with WikiVibe.")
         }
         isLoadingWallet = false
@@ -172,6 +177,7 @@ final class WikiVibeAuthCoordinator: ObservableObject {
     /// rather than quietly dropping it.
     func loadWallet() async {
         guard var current = session, !isLoadingWallet else { return }
+        let generation = sessionGeneration
         isLoadingWallet = true
         defer { isLoadingWallet = false }
         do {
@@ -188,11 +194,11 @@ final class WikiVibeAuthCoordinator: ObservableObject {
                 current = try await renewSession(current)
                 result = try await api.wallet(for: current)
             }
-            guard session == current else { return }
+            guard generation == sessionGeneration, let active = session else { return }
             wallet = result
             walletError = nil
             notice = nil
-            if walletIsVisible { refreshSpending(for: current) }
+            if walletIsVisible || hoverSpendingEnabled { refreshSpending(for: active) }
         } catch WikiVibeAuthError.sessionExpired {
             guard session == current else { return }
             await forgetLocalSession()
@@ -218,22 +224,77 @@ final class WikiVibeAuthCoordinator: ObservableObject {
         }
     }
 
-    /// Wallet and key requests share one rotation of a refresh credential.
+    /// Only the credential rotation is shared. Each report belongs to its caller's
+    /// task, never to the wallet poll, the dashboard throttle or another report.
+    func usageTotals(from: String, to: String, keyID: Int? = nil) async throws -> UsageTotals {
+        try await report { try await api.usageTotals(for: $0, from: from, to: to, keyID: keyID) }
+    }
+
+    func usageTrend(from: String, to: String) async throws -> [UsageDay] {
+        try await report { try await api.usageTrend(for: $0, from: from, to: to) }
+    }
+
+    func usageModels(from: String, to: String) async throws -> [UsageModelCost] {
+        try await report { try await api.usageModels(for: $0, from: from, to: to) }
+    }
+
+    private func report<Value: Sendable>(_ read: (WikiVibeSession) async throws -> Value) async throws -> Value {
+        try Task.checkCancellation()
+        guard let current = session, account != nil else { throw WikiVibeAuthError.sessionExpired }
+        let generation = sessionGeneration
+        @MainActor func checkSession() throws {
+            try Task.checkCancellation()
+            guard generation == sessionGeneration, account?.id == current.account.id else { throw CancellationError() }
+        }
+
+        if !current.isExpired {
+            do {
+                let result = try await read(current)
+                try checkSession()
+                return result
+            } catch {
+                try checkSession()
+                guard error as? WikiVibeAuthError == .sessionExpired else { throw error }
+            }
+        }
+
+        let renewed: WikiVibeSession
+        do {
+            renewed = try await renewSession(current)
+        } catch {
+            try checkSession()
+            // Only a refused refresh invalidates the session, not a report refusal.
+            if error as? WikiVibeAuthError == .sessionExpired, session == current { await forgetLocalSession() }
+            throw error
+        }
+        try checkSession()
+        do {
+            let result = try await read(renewed)
+            try checkSession()
+            return result
+        } catch {
+            try checkSession()
+            throw error
+        }
+    }
+
+    /// Wallet, key and report requests share one rotation of a refresh credential.
     private func renewSession(_ current: WikiVibeSession) async throws -> WikiVibeSession {
         if let renewal, renewal.original == current { return try await renewal.task.value }
         // A parallel request may already have completed the same rotation.
         if previousSession == current, let session { return session }
         guard session == current else { throw CancellationError() }
+        let generation = sessionGeneration
         let task = Task { @MainActor in
             let renewed = try await api.refresh(using: current)
-            guard session == current else { throw CancellationError() }
+            guard generation == sessionGeneration, session == current else { throw CancellationError() }
             session = renewed
             previousSession = current
             store.save(renewed)
             return renewed
         }
         renewal = (current, task)
-        defer { if renewal?.original == current { renewal = nil } }
+        defer { if generation == sessionGeneration, renewal?.original == current { renewal = nil } }
         return try await task.value
     }
 
@@ -294,6 +355,15 @@ final class WikiVibeAuthCoordinator: ObservableObject {
     /// changes; the poll itself is not restarted, so no reading is skipped.
     func setWalletVisible(_ visible: Bool) {
         walletIsVisible = visible
+    }
+
+    /// Today's hover metrics use the same throttled summary as the visible wallet.
+    func setHoverSpendingEnabled(_ enabled: Bool) {
+        guard enabled != hoverSpendingEnabled else { return }
+        hoverSpendingEnabled = enabled
+        if enabled, !walletIsVisible, wallet != nil, let session, !session.isExpired {
+            refreshSpending(for: session)
+        }
     }
 
     /// Stop re-reading. Called on sign-out and when the app goes away.

@@ -5,14 +5,8 @@ struct WikiVibeUpdatesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Label(L10n.t("App updates"), systemImage: "arrow.triangle.2.circlepath")
-                    .font(.headline)
-                Spacer()
-                Text(Updater.versionLabel(display: updater.currentVersion, build: updater.currentBuild))
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
+            Text(Updater.versionLabel(display: updater.currentVersion, build: updater.currentBuild))
+                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             if let prompt = updater.prompt {
                 switch prompt.phase {
                 case .available:
@@ -48,13 +42,12 @@ struct WikiVibeUpdatesView: View {
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
             }
-            HStack {
+            VStack(alignment: .leading, spacing: 10) {
                 Toggle(L10n.t("Check for updates automatically"), isOn: Binding(
                     get: { updater.automatic }, set: { updater.automatic = $0 }
                 ))
                 .toggleStyle(.switch)
                 .controlSize(.small)
-                Spacer()
                 Button(L10n.t("Check now")) { updater.checkNow() }
                     .disabled(!updater.canCheck)
                     .accessibilityIdentifier("updates.check")
@@ -63,9 +56,6 @@ struct WikiVibeUpdatesView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
-        .padding(14)
-        .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.white.opacity(0.10)))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("updates.panel")
     }

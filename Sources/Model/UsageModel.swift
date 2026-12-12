@@ -288,6 +288,21 @@ struct ProviderSnapshot: Identifiable, Equatable {
     var windows: [LimitWindow]
     /// Public server metrics belong only to the hover card, never the cell headline.
     var serverPerformanceRows: [LimitWindow] = []
+    /// Separate from windows so the collapsed balance never follows the hover selection.
+    var hoverMetric: LimitWindow? = nil
+
+    enum HoverBody: Equatable {
+        case standard
+        case empty
+        case metric(label: String, value: String)
+    }
+
+    var hoverBody: HoverBody {
+        guard id == "wikivibe" else { return .standard }
+        guard let metric = hoverMetric, let value = metric.usedText,
+              !value.isEmpty else { return .empty }
+        return .metric(label: metric.label, value: value)
+    }
     /// Which window the ring means, declared by the provider rather than left to
     /// position. Without it the headline is "whichever window happens to be
     /// first", and a window dropping out of the response silently promotes

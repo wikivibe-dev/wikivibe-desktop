@@ -1,31 +1,6 @@
 import AppKit
 import SwiftUI
 
-private enum AccountSection: Hashable, Identifiable {
-    case card(AccountWindowLayout.Card)
-    case models
-
-    var id: Self { self }
-    var title: String {
-        switch self {
-        case .card(let card): return card.title
-        case .models: return L10n.t("Model context windows")
-        }
-    }
-    var symbol: String {
-        switch self {
-        case .card(let card): return card.symbol
-        case .models: return "square.stack.3d.up"
-        }
-    }
-    var accessibilityID: String {
-        switch self {
-        case .card(let card): return "account.card.\(card.rawValue)"
-        case .models: return "account.card.models"
-        }
-    }
-}
-
 private enum AccountDashboardStyle {
     static let cardRadius: CGFloat = 14
     static let darkPage = Color(red: 0.018, green: 0.025, blue: 0.040)
@@ -70,12 +45,14 @@ private enum AccountDashboardStyle {
         }
     }
 
-    static func accent(for section: AccountSection) -> Color {
+    static func accent(for section: AccountWindowLayout.Card) -> Color {
         switch section {
-        case .card(.account): return .green
-        case .card(.balance): return .blue
-        case .card(.apiKeys): return .purple
-        case .models: return .cyan
+        case .account, .forecast: return .green
+        case .balance, .summary: return .blue
+        case .apiKeys, .keyCosts: return .purple
+        case .models, .trend: return .cyan
+        case .speed, .modelCosts: return .orange
+        case .updates, .tokenCounts: return .indigo
         }
     }
 }
@@ -101,9 +78,13 @@ struct WikiVibeAccountView: View {
     }
 
     private var layout: AccountWindowLayout { preferences.accountWindowLayout }
-    private var sections: [AccountSection] {
-        layout.visibleCards.flatMap { card in
-            card == .apiKeys && !keys.models.isEmpty ? [.card(card), .models] : [.card(card)]
+    private var tab: DashboardTab { preferences.dashboardTab }
+    private var needsKeys: Bool {
+        layout.isVisible(.apiKeys) || (tab == .statistics && layout.isVisible(.keyCosts))
+    }
+    private var sections: [AccountWindowLayout.Card] {
+        layout.visibleCards.filter { card in
+            card.tab == tab && (card != .models || (layout.isVisible(.apiKeys) && !keys.models.isEmpty))
         }
     }
 
@@ -114,15 +95,32 @@ struct WikiVibeAccountView: View {
             let columns = layout.columnCount(availableWidth: width, sectionCount: sections.count)
             ScrollView {
                 VStack(alignment: .leading, spacing: layout.density.spacing) {
-                    header(compact: width < 500)
-                    WikiVibeUpdatesView(updater: updater)
-                    if layout.visibleCards.isEmpty {
+                    header(compact: width < 610)
+                    Picker("WikiVibe", selection: $preferences.dashboardTab) {
+                        ForEach(DashboardTab.allCases, id: \.self) { tab in Text(tab.title).tag(tab) }
+                    }
+                    .labelsHidden().pickerStyle(.segmented)
+                    .frame(maxWidth: 380)
+                    .accessibilityIdentifier("dashboard.tabs")
+                    if sections.isEmpty {
                         Text(L10n.t("All cards are hidden. Use Customize to show them again."))
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, minHeight: 160)
+                    } else if tab == .statistics {
+                        if let account = auth.account {
+                            UsageDashboard(auth: auth, keys: keys, cards: sections, columns: columns,
+                                           spacing: layout.density.spacing) { card, content in
+                                cardView(card) { content }
+                            }
+                            .id(account.id)
+                            .frame(width: width)
+                        } else {
+                            Text(L10n.t("Sign in to WikiVibe to show your account")).foregroundStyle(.secondary)
+                            sessionButton
+                        }
                     } else {
                         AccountCardLayout(columns: columns, spacing: layout.density.spacing) {
-                            ForEach(sections) { section in cardView(section) }
+                            ForEach(sections) { card in cardView(card) { accountContent(card) } }
                         }
                         .frame(width: width)
                     }
@@ -150,9 +148,9 @@ struct WikiVibeAccountView: View {
             await auth.loadWallet()
             auth.startWalletPolling()
         }
-        .task(id: layout.isVisible(.apiKeys) ? auth.account?.id : nil) {
+        .task(id: needsKeys ? auth.account?.id : nil) {
             keys.clear()
-            if layout.isVisible(.apiKeys), auth.account != nil { await keys.load(auth: auth) }
+            if needsKeys, auth.account != nil { await keys.load(auth: auth) }
         }
         .onDisappear {
             auth.setWalletVisible(false)
@@ -165,7 +163,7 @@ struct WikiVibeAccountView: View {
             WikiVibeLogo(size: 42)
             VStack(alignment: .leading, spacing: 2) {
                 Text("WikiVibe").font(.title2.bold())
-                Text(L10n.t("Account")).font(.callout).foregroundStyle(.secondary)
+                Text(tab.title).font(.callout).foregroundStyle(.secondary)
             }
             Spacer(minLength: 12)
             Button {
@@ -200,22 +198,38 @@ struct WikiVibeAccountView: View {
         .padding(.bottom, 2)
     }
 
-    private func cardView(_ section: AccountSection) -> some View {
+    @ViewBuilder
+    private func accountContent(_ card: AccountWindowLayout.Card) -> some View {
+        switch card {
+        case .account: accountSection
+        case .balance: walletSection
+        case .apiKeys: WikiVibeAPIKeysView(auth: auth, model: keys)
+        case .models: WikiVibeModelContextsView(model: keys)
+        case .updates: WikiVibeUpdatesView(updater: updater)
+        case .speed: performanceControls
+        default: EmptyView()
+        }
+    }
+
+    private func cardView<Content: View>(_ section: AccountWindowLayout.Card,
+                                        @ViewBuilder content: () -> Content) -> some View {
         let accent = AccountDashboardStyle.accent(for: section)
         return VStack(alignment: .leading, spacing: layout.density.spacing) {
-            Label(section.title, systemImage: section.symbol)
-                .font(.headline)
-                .foregroundStyle(.primary)
-                .symbolRenderingMode(.hierarchical)
-                .tint(accent)
+            HStack(alignment: .firstTextBaseline) {
+                Label(section.title, systemImage: section.symbol)
+                    .font(.headline).symbolRenderingMode(.hierarchical).tint(accent)
+                Spacer(minLength: 4)
+                Button {
+                    preferences.accountWindowLayout.setVisible(false, for: section)
+                } label: { Image(systemName: "eye.slash") }
+                .buttonStyle(.plain).foregroundStyle(.secondary)
+                .help(L10n.t("Hide card"))
+                .accessibilityLabel(L10n.t("Hide card") + ": " + section.title)
+                .accessibilityIdentifier("layout.hide." + section.rawValue)
+            }
             Divider()
                 .overlay(accent.opacity(0.20))
-            switch section {
-            case .card(.account): accountSection
-            case .card(.balance): walletSection
-            case .card(.apiKeys): WikiVibeAPIKeysView(auth: auth, model: keys)
-            case .models: WikiVibeModelContextsView(model: keys)
-            }
+            content()
         }
         .padding(layout.density.padding)
         .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -239,7 +253,7 @@ struct WikiVibeAccountView: View {
                 .strokeBorder(AccountDashboardStyle.cardEdge, lineWidth: 1)
         }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(section.accessibilityID)
+        .accessibilityIdentifier("account.card." + section.rawValue)
     }
 
     private var accountSection: some View {
@@ -399,6 +413,11 @@ struct WikiVibeAccountView: View {
                     AetherSelectionMenu(L10n.t("Size"), selection: $preferences.notchSize,
                                         options: NotchSize.allCases, accent: .blue, title: \.title)
                 }
+                formRow(L10n.t("Hover metric")) {
+                    AetherSelectionMenu(L10n.t("Hover metric"), selection: $preferences.hoverStatistic,
+                                        options: HoverStatistic.allCases, accent: .blue,
+                                        identifier: "widget.metric", title: \.title)
+                }
                 formRow(L10n.t("Visibility")) {
                     AetherSelectionMenu(L10n.t("Visibility"), selection: $preferences.notchVisibility,
                                         options: NotchVisibility.allCases, accent: .blue, title: \.title)
@@ -489,8 +508,10 @@ struct WikiVibeAccountView: View {
                     Label(L10n.t("Widget and language"), systemImage: "slider.horizontal.3")
                         .font(.subheadline.bold())
                     widgetControls
-                    DisclosureGroup(L10n.t("Model speed in hover card")) {
-                        performanceControls.padding(.top, 8)
+                    if !layout.isVisible(.speed) {
+                        DisclosureGroup(L10n.t("Model speed in hover card")) {
+                            performanceControls.padding(.top, 8)
+                        }
                     }
                     Divider()
                     cardLayoutControls
@@ -529,7 +550,8 @@ struct WikiVibeAccountView: View {
                 .fixedSize(horizontal: false, vertical: true)
             Divider()
             Text(L10n.t("Card order and visibility")).font(.subheadline.bold())
-            ForEach(Array(layout.orderedCards.enumerated()), id: \.element.id) { index, card in
+            let cards = layout.cards(on: tab)
+            ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
                 HStack(spacing: 8) {
                     Toggle(card.title, isOn: Binding(
                         get: { layout.isVisible(card) },
@@ -547,7 +569,7 @@ struct WikiVibeAccountView: View {
                     Button {
                         preferences.accountWindowLayout.move(card, by: 1)
                     } label: { Image(systemName: "arrow.down") }
-                    .disabled(index == layout.orderedCards.count - 1)
+                    .disabled(index == cards.count - 1)
                     .accessibilityLabel(L10n.t("Move \(card.title) down"))
                     .accessibilityIdentifier("layout.move.\(card.rawValue).down")
                 }

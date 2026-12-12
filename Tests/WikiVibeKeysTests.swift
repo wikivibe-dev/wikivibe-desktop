@@ -119,18 +119,59 @@ final class WikiVibeKeysTests: XCTestCase {
         await authAPI.expireAccess()
         let wallet = Task { await auth.loadWallet() }
         await fulfillment(of: [started], timeout: 2)
+        let usage = Task { try await auth.usageTotals(from: "2026-02-01", to: "2026-02-28") }
         let keysAPI = KeysFixture(started: keyStarted)
         let keys = Task { try await auth.accountAPIKeys(using: keysAPI) }
         await fulfillment(of: [keyStarted], timeout: 2)
         await authAPI.releaseRefresh()
         await wallet.value
         _ = try await keys.value
+        let totals = try await usage.value
+        XCTAssertEqual(totals.requests, 27)
         let refreshCount = await authAPI.refreshCount
         XCTAssertEqual(refreshCount, 1)
         XCTAssertEqual(store.value?.refreshToken, "rotated-refresh")
         XCTAssertNotNil(auth.wallet)
         XCTAssertNotNil(auth.account)
     }
+
+    func testCancelledReportDoesNotRetryOrCancelSharedRenewal() async throws {
+        let started = expectation(description: "report triggered rotation")
+        let api = KeysAuthFixture(refreshStarted: started)
+        let store = KeysStore(api.initial)
+        let auth = WikiVibeAuthCoordinator(api: api, store: store)
+        await auth.restore(); auth.stopWalletPolling()
+        let report = Task { try await auth.usageTotals(from: "2026-01-01", to: "2026-01-02") }
+        await fulfillment(of: [started], timeout: 2)
+        report.cancel()
+        await api.releaseRefresh()
+        do { _ = try await report.value; XCTFail("Cancelled report returned data") }
+        catch is CancellationError {}
+        let attempts = await api.reportAttempts
+        XCTAssertEqual(attempts, 1)
+        XCTAssertEqual(store.value?.refreshToken, "rotated-refresh")
+        XCTAssertEqual(auth.wallet?.regular, 1)
+    }
+
+    func testOldReportCannotReturnAfterRestoringIdenticalSession() async throws {
+        let started = expectation(description: "report suspended")
+        let api = KeysAuthFixture(refreshStarted: nil, trendStarted: started)
+        let store = KeysStore(api.initial)
+        let auth = WikiVibeAuthCoordinator(api: api, store: store)
+        await auth.restore(); auth.stopWalletPolling()
+        let task = Task { try await auth.usageTrend(from: "2026-02-01", to: "2026-02-01") }
+        await fulfillment(of: [started], timeout: 2)
+        let models = try await auth.usageModels(from: "2026-02-01", to: "2026-02-01")
+        XCTAssertEqual(models.first?.actualCost, 2)
+        await auth.signOut()
+        store.value = api.initial
+        await auth.restore(); auth.stopWalletPolling()
+        await api.releaseTrend()
+        do { _ = try await task.value; XCTFail("Old account report escaped its generation") }
+        catch is CancellationError {}
+        XCTAssertEqual(auth.state, .signedIn(api.initial.account))
+    }
+
     func testOldKeyResponseAfterSigningBackIntoSameAccountIsDiscarded() async throws {
         let requested = expectation(description: "key request suspended")
         let authAPI = KeysAuthFixture(refreshStarted: nil)
@@ -494,7 +535,28 @@ private actor KeysAuthFixture: WikiVibeAuthAPIInterface {
     var refreshCount = 0
     private var expired = false
     private var continuation: CheckedContinuation<Void, Never>?
-    init(refreshStarted: XCTestExpectation?) { self.refreshStarted = refreshStarted }
+    private let trendStarted: XCTestExpectation?
+    private var trendContinuation: CheckedContinuation<Void, Never>?
+    private(set) var reportAttempts = 0
+    init(refreshStarted: XCTestExpectation?, trendStarted: XCTestExpectation? = nil) {
+        self.refreshStarted = refreshStarted
+        self.trendStarted = trendStarted
+    }
+    func usageTotals(for session: WikiVibeSession, from: String, to: String, keyID: Int?) async throws -> UsageTotals {
+        reportAttempts += 1
+        guard session.accessToken == "rotated-access" else { throw WikiVibeAuthError.sessionExpired }
+        return UsageTotals(requests: 27)
+    }
+    func usageTrend(for session: WikiVibeSession, from: String, to: String) async throws -> [UsageDay] {
+        if let trendStarted {
+            await withCheckedContinuation { trendContinuation = $0; trendStarted.fulfill() }
+        }
+        return [UsageDay(date: from, actualCost: 1)]
+    }
+    func releaseTrend() { trendContinuation?.resume(); trendContinuation = nil }
+    func usageModels(for session: WikiVibeSession, from: String, to: String) async throws -> [UsageModelCost] {
+        [UsageModelCost(model: "example", actualCost: 2)]
+    }
     func expireAccess() { expired = true }
     func releaseRefresh() { continuation?.resume(); continuation = nil }
     nonisolated func authorizationURL(pkce: WikiVibePKCE, redirectURI: String) throws -> URL { URL(string: "https://auth.wikivibe.dev")! }

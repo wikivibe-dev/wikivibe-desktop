@@ -25,9 +25,11 @@ WikiVibe — приложение для macOS с виджетом у края �
 
 ### Настройка окна аккаунта
 
-Окно можно растягивать; его размер и положение восстанавливаются после перезапуска. Карточки «Аккаунт», «Баланс», «Виджет и язык» и «API-ключи» используют общую сетку, одинаковые отступы и выровненные поля, заполняющие доступную ширину. Пояснения о входе раскрываются отдельно, чтобы не перегружать окно.
+В «Настроить окно → При наведении» выберите расходы за сегодня или с начала месяца, число запросов или токенов за сегодня, прогноз остатка в днях или «Скрыть показатель». Рядом со скоростью моделей появится только выбранный показатель и только при наличии данных. Если окно закрыто, виджет продолжает обновлять нужную сводку.
 
-Кнопка «Настроить окно» в шапке открывает выбор компоновки: адаптивная сетка до двух столбцов, вертикальная колонка или горизонтальное расположение до трёх столбцов. В узком окне столбцов становится меньше, а длинное содержимое доступно через прокрутку. Здесь же выбираются обычные/компактные отступы, порядок карточек стрелками и их видимость. Настройки сохраняются автоматически; даже если скрыть всё, настройка и сброс остаются доступны в шапке.
+«Статистика» открывает отчёт за сегодня, 7 или 30 дней либо выбранные даты. Даты выбираются по календарю Mac, границы расчёта определяет сервер. Здесь доступны расходы по дням, моделям и ключам, запросы, токены и средняя стоимость запроса. Прогноз всегда использует обычный баланс и семь предыдущих полных дней, независимо от периода отчёта. Если расходов за эти дни нет, прогноз не рассчитывается.
+
+На вкладках «Аккаунт» и «Статистика» нажмите перечёркнутый глаз, чтобы скрыть блок. Вернуть его или изменить порядок можно через «Настроить окно» на той же вкладке. Настройки сохраняются автоматически. Адаптивная и горизонтальная сетки вмещают от одной до пяти колонок в зависимости от ширины и числа видимых блоков. Вертикальный режим сохраняет одну колонку.
 
 Кнопка со стрелкой сброса возвращает исходную компоновку, плотность, порядок и видимость карточек. Она не меняет вход в аккаунт, язык, край/размер/видимость виджета или сохранённые размеры окна. Скрытие баланса не меняет его данные и периодичность обновления.
 
@@ -196,9 +198,9 @@ Balance shows actual account spending today (server day) and all time. Spending 
 
 ### Customize the account window
 
-The window is resizable and restores its size and position after restart. Account, Balance, Widget and language, and API keys cards share a grid, consistent spacing and aligned controls that fill the available width. Sign-in explanations expand separately to keep the main view concise.
+Choose one hover metric or hide it in Customize window. The widget continues refreshing the selected summary when the window is closed. Statistics opens spending by day, model and key, requests and tokens for today, 7 days, 30 days or custom dates. The estimate uses the regular balance and seven previous full days regardless of the period.
 
-“Customize window” in the header offers an adaptive grid with up to two columns, a vertical stack, or a horizontal layout with up to three columns. Narrow windows use fewer columns and scroll when necessary. Choose comfortable/compact spacing, move cards with the arrow buttons, and hide or show them. Changes save automatically; Customize and Reset remain available in the header even when every card is hidden.
+Hide cards with the eye icon and restore or reorder them in Customize window on either tab. Adaptive and horizontal layouts fit one to five columns according to width and visible cards. Vertical layout keeps one column. Changes save automatically.
 
 The reset-arrow button restores the original layout, spacing, card order and visibility. It does not change sign-in, language, widget edge/size/visibility, or saved window dimensions. Hiding Balance does not change its data or polling schedule.
 
@@ -366,9 +368,9 @@ WikiVibe 是一款 macOS 应用，提供屏幕边缘小组件和菜单栏入口�
 
 ### 自定义账号窗口
 
-窗口可调整大小，重启后恢复大小和位置。账号、余额、小组件与语言、API 密钥四张卡片使用统一网格、间距和对齐方式，控件填满可用宽度。登录说明可单独展开，避免主界面堆积文字。
+在“自定义窗口”里选择一个悬停指标或将其隐藏。关闭窗口后，小组件仍会刷新所选摘要。打开“统计”即可查看今日、7 天、30 天或自定义日期内按日、模型和密钥统计的费用、请求和令牌数。预计可用天数始终按普通余额和过去七个完整日的平均支出估算。
 
-窗口顶部的“自定义窗口”提供最多两列的自适应网格、纵向排列和最多三列的横向排列。窄窗口自动减少列数，内容过长时可滚动。还可以选择舒适或紧凑间距，用箭头调整卡片顺序，以及隐藏或显示卡片。修改自动保存；即使隐藏所有卡片，顶部的自定义和重置按钮仍然可用。
+点击眼睛图标即可隐藏卡片，在相应标签页的“自定义窗口”中恢复或调整顺序。自适应和横向布局根据窗口宽度和可见卡片数量自动排列一到五列，纵向布局始终为一列。更改会自动保存。
 
 重置箭头恢复初始布局、间距、卡片顺序和显示状态，不改变登录、语言、小组件的位置/大小/显示方式，也不改变已保存的窗口大小。隐藏余额卡片不会更改余额数据或刷新频率。
 

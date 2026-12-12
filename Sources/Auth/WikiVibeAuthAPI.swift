@@ -13,16 +13,72 @@ protocol WikiVibeAuthAPIInterface: Sendable {
     func account(for session: WikiVibeSession) async throws -> WikiVibeAccount
     func wallet(for session: WikiVibeSession) async throws -> WikiVibeWallet
     func spending(for session: WikiVibeSession) async throws -> AccountSpending
+    func usageTotals(for session: WikiVibeSession, from: String, to: String, keyID: Int?) async throws -> UsageTotals
+    func usageTrend(for session: WikiVibeSession, from: String, to: String) async throws -> [UsageDay]
+    func usageModels(for session: WikiVibeSession, from: String, to: String) async throws -> [UsageModelCost]
     func revoke(refreshToken: String) async
 }
 
 struct AccountSpending: Decodable, Sendable {
     let today: Double?
     let total: Double?
+    let todayRequests: Int?
+    let todayTokens: Int?
+
+    init(today: Double?, total: Double?, todayRequests: Int? = nil, todayTokens: Int? = nil) {
+        self.today = today
+        self.total = total
+        self.todayRequests = todayRequests
+        self.todayTokens = todayTokens
+    }
 
     enum CodingKeys: String, CodingKey {
         case today = "today_actual_cost"
         case total = "total_actual_cost"
+        case todayRequests = "today_requests"
+        case todayTokens = "today_tokens"
+    }
+}
+
+/// A range summary. Never substitute list price for the amount actually charged,
+/// or infer a missing token count from the other counters.
+struct UsageTotals: Decodable, Sendable, Equatable {
+    var actualCost: Double?
+    var requests: Int?
+    var tokens: Int?
+    var inputTokens: Int?
+    var outputTokens: Int?
+    var cacheReadTokens: Int?
+    var cacheWriteTokens: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case actualCost = "total_actual_cost"
+        case requests = "total_requests"
+        case tokens = "total_tokens"
+        case inputTokens = "total_input_tokens"
+        case outputTokens = "total_output_tokens"
+        case cacheReadTokens = "total_cache_read_tokens"
+        case cacheWriteTokens = "total_cache_creation_tokens"
+    }
+}
+
+struct UsageDay: Decodable, Sendable, Equatable {
+    let date: String
+    let actualCost: Double
+
+    enum CodingKeys: String, CodingKey {
+        case date
+        case actualCost = "actual_cost"
+    }
+}
+
+struct UsageModelCost: Decodable, Sendable, Equatable {
+    let model: String
+    let actualCost: Double
+
+    enum CodingKeys: String, CodingKey {
+        case model
+        case actualCost = "actual_cost"
     }
 }
 
@@ -271,14 +327,45 @@ struct WikiVibeAuthAPI: WikiVibeAuthAPIInterface {
         )
     }
 
-    // MARK: - Transport
+    // MARK: - Usage
 
     func spending(for session: WikiVibeSession) async throws -> AccountSpending {
         try await get(path: "/api/v1/usage/dashboard/stats", token: session.accessToken)
     }
 
-    private func get<Payload: Decodable>(path: String, token: String?) async throws -> Payload {
-        var request = URLRequest(url: WikiVibeAuthContract.api.appendingPathComponent(path))
+    private struct TrendPayload: Decodable { let trend: [UsageDay] }
+    private struct ModelsPayload: Decodable { let models: [UsageModelCost] }
+
+    /// The caller owns calendar boundaries. Forward yyyy-MM-dd without a time zone conversion.
+    private func dates(_ from: String, _ to: String) -> [URLQueryItem] {
+        [URLQueryItem(name: "start_date", value: from), URLQueryItem(name: "end_date", value: to)]
+    }
+
+    func usageTotals(for session: WikiVibeSession, from: String, to: String, keyID: Int?) async throws -> UsageTotals {
+        var query = dates(from, to)
+        if let keyID { query.append(URLQueryItem(name: "api_key_id", value: String(keyID))) }
+        return try await get(path: "/api/v1/usage/stats", token: session.accessToken, query: query)
+    }
+
+    func usageTrend(for session: WikiVibeSession, from: String, to: String) async throws -> [UsageDay] {
+        var query = dates(from, to)
+        query.append(URLQueryItem(name: "granularity", value: "day"))
+        let payload: TrendPayload = try await get(path: "/api/v1/usage/dashboard/trend", token: session.accessToken, query: query)
+        return payload.trend
+    }
+
+    func usageModels(for session: WikiVibeSession, from: String, to: String) async throws -> [UsageModelCost] {
+        let payload: ModelsPayload = try await get(path: "/api/v1/usage/dashboard/models", token: session.accessToken,
+                                                   query: dates(from, to))
+        return payload.models
+    }
+
+    // MARK: - Transport
+
+    private func get<Payload: Decodable>(path: String, token: String?, query: [URLQueryItem] = []) async throws -> Payload {
+        var url = WikiVibeAuthContract.api.appendingPathComponent(path)
+        if !query.isEmpty { url.append(queryItems: query) }
+        var request = URLRequest(url: url)
         request.httpMethod = "GET"
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -315,9 +402,14 @@ struct WikiVibeAuthAPI: WikiVibeAuthAPIInterface {
             throw WikiVibeAuthError.transport(error.localizedDescription)
         }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        // A 401/403 need not use the success payload or its numeric code type.
-        if status == 401 || status == 403 {
+        // A report may be unavailable or forbidden on an otherwise valid account.
+        // Only HTTP 401 warrants rotating its bearer credential.
+        let isUsage = request.url?.path.hasPrefix("/api/v1/usage/") == true
+        if status == 401 || (status == 403 && !isUsage) {
             throw WikiVibeAuthError.sessionExpired
+        }
+        if isUsage && !(200..<300).contains(status) {
+            throw WikiVibeAuthError.transport("HTTP \(status)")
         }
         guard let envelope = try? JSONDecoder().decode(Envelope<Payload>.self, from: data) else {
             throw WikiVibeAuthError.transport("unreadable response (HTTP \(status))")

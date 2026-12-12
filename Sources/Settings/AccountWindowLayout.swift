@@ -1,6 +1,11 @@
 import Foundation
 import SwiftUI
 
+enum DashboardTab: CaseIterable {
+    case account, statistics
+    var title: String { self == .account ? L10n.t("Account") : L10n.t("Statistics") }
+}
+
 /// Presentation only: hiding a card does not change the account or stop polling.
 struct AccountWindowLayout: Codable, Equatable {
     enum Arrangement: String, Codable, CaseIterable, Identifiable {
@@ -30,12 +35,30 @@ struct AccountWindowLayout: Codable, Equatable {
 
     enum Card: String, Codable, CaseIterable, Identifiable {
         case account, balance, apiKeys
+        case updates, speed, models
+        case summary, trend, modelCosts, tokenCounts, forecast, keyCosts
+
+        var tab: DashboardTab {
+            switch self {
+            case .account, .balance, .apiKeys, .updates, .speed, .models: .account
+            default: .statistics
+            }
+        }
         var id: String { rawValue }
         var title: String {
             switch self {
             case .account: return L10n.t("Account")
             case .balance: return L10n.t("Balance")
             case .apiKeys: return L10n.t("API keys")
+            case .updates: return L10n.t("App updates")
+            case .speed: return L10n.t("Model speed in hover card")
+            case .models: return L10n.t("Model context windows")
+            case .summary: return L10n.t("Period summary")
+            case .trend: return L10n.t("Daily spending")
+            case .modelCosts: return L10n.t("Spending by model")
+            case .tokenCounts: return L10n.t("Token usage")
+            case .forecast: return L10n.t("Days remaining")
+            case .keyCosts: return L10n.t("Spending by API key")
             }
         }
         var symbol: String {
@@ -43,6 +66,15 @@ struct AccountWindowLayout: Codable, Equatable {
             case .account: return "person.crop.circle"
             case .balance: return "creditcard"
             case .apiKeys: return "key.horizontal"
+            case .updates: return "arrow.triangle.2.circlepath"
+            case .speed: return "speedometer"
+            case .models: return "square.stack.3d.up"
+            case .summary: return "sum"
+            case .trend: return "chart.bar.fill"
+            case .modelCosts: return "cpu"
+            case .tokenCounts: return "number"
+            case .forecast: return "calendar.badge.clock"
+            case .keyCosts: return "key"
             }
         }
     }
@@ -73,6 +105,7 @@ struct AccountWindowLayout: Codable, Equatable {
         return (order + Card.allCases).filter { seen.insert($0).inserted }
     }
     var visibleCards: [Card] { orderedCards.filter(isVisible) }
+    func cards(on tab: DashboardTab) -> [Card] { orderedCards.filter { $0.tab == tab } }
     func isVisible(_ card: Card) -> Bool { !hidden.contains(card) }
 
     mutating func setVisible(_ visible: Bool, for card: Card) {
@@ -80,20 +113,19 @@ struct AccountWindowLayout: Codable, Equatable {
     }
 
     mutating func move(_ card: Card, by offset: Int) {
-        var cards = orderedCards
+        var cards = cards(on: card.tab)
         guard let index = cards.firstIndex(of: card),
               cards.indices.contains(index + offset) else { return }
         cards.swapAt(index, index + offset)
-        order = cards
+        order = cards + orderedCards.filter { $0.tab != card.tab }
     }
 
-    /// Narrow windows always remain usable. Horizontal mode admits a third
-    /// column; adaptive mode keeps the dashboard to at most two reading columns.
+    /// Horizontal mode prioritizes density; automatic leaves more room for text.
     func columnCount(availableWidth: CGFloat, sectionCount: Int? = nil) -> Int {
         guard arrangement != .vertical else { return 1 }
-        let capacity = max(1, Int((availableWidth + density.spacing) / (320 + density.spacing)))
-        let maximum = arrangement == .horizontal ? 3 : 2
-        return min(capacity, maximum, max(1, sectionCount ?? visibleCards.count))
+        let minimum: CGFloat = arrangement == .horizontal ? 320 : 352
+        let capacity = max(1, Int((availableWidth + density.spacing) / (minimum + density.spacing)))
+        return min(capacity, 5, max(1, sectionCount ?? visibleCards.filter { $0.tab == .account }.count))
     }
 }
 

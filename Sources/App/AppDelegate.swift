@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let auth = WikiVibeAuthCoordinator()
     private let performance = WikiVibePerformanceStore()
     private let updater = Updater()
+    private let hoverRange = HoverRange()
 
     static func drawn(_ snapshots: [ProviderSnapshot], weekly: Bool, paced: Bool)
     -> [ProviderSnapshot] {
@@ -45,6 +46,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if let offset { preferences.setOffset(offset, for: edge) }
             preferences.notchEdge = edge
         }
+        NotificationCenter.default.publisher(for: .wikiVibeShowStatistics)
+            .sink { [weak self] _ in
+                self?.preferences?.dashboardTab = .statistics
+                self?.openSettings()
+            }
+            .store(in: &cancellables)
+        preferences.$hoverStatistic.removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] metric in
+                self?.auth.setHoverSpendingEnabled(metric.usesDashboard)
+                self?.updateLocalizedSurface()
+            }
+            .store(in: &cancellables)
         updateLocalizedSurface()
         applyAppearance()
         preferences.objectWillChange
@@ -96,6 +110,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             title: auth.account == nil ? L10n.t("Sign in to WikiVibe…") : L10n.t("WikiVibe account…"),
             action: { [weak self] in self?.openSettings() }
         )]
+        if let preferences {
+            hoverRange.update(preferences.hoverStatistic, auth: auth) { [weak self] in
+                guard let self else { return }
+                self.fleet?.setSnapshots([self.accountSnapshot])
+            }
+        }
         fleet?.setSnapshots([accountSnapshot])
         installMenu()
     }
@@ -130,7 +150,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             status = .error(message)
             plan = nil
         }
-        return ProviderSnapshot(
+        var snapshot = ProviderSnapshot(
             id: "wikivibe", displayName: "WikiVibe", glyph: .wikivibe,
             fidelity: .official,
             status: status,
@@ -139,6 +159,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             headlineID: "balance",
             plan: plan
         )
+        if let wallet = auth.wallet, let metric = preferences?.hoverStatistic {
+            snapshot.hoverMetric = metric.row(wallet: wallet, spending: auth.spending, rangeCost: hoverRange.cost)
+        }
+        return snapshot
     }
 
     private func applyAppearance() {
@@ -176,6 +200,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc private func checkForUpdates() {
+        preferences?.dashboardTab = .account
+        preferences?.accountWindowLayout.setVisible(true, for: .updates)
         openSettings()
         updater.checkNow()
     }
@@ -191,6 +217,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         guard let window = notification.object as? NSWindow, window === accountWindow else { return }
         // Only the account window closes; the widget, session and polling stay alive.
+        auth.setWalletVisible(false)
         NSApp.setActivationPolicy(.accessory)
     }
 
@@ -215,6 +242,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.setFrameAutosaveName("WikiVibeAccountWindow")
             accountWindow = window
         }
+        auth.setWalletVisible(true)
         NSApp.setActivationPolicy(.regular)
         if accountWindow?.isMiniaturized == true { accountWindow?.deminiaturize(nil) }
         accountWindow?.makeKeyAndOrderFront(nil)
