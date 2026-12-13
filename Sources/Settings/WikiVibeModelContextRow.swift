@@ -24,6 +24,15 @@ struct WikiVibeModelContextRow: View {
             .accessibilityLabel(L10n.t("Override context window") + ": " + item.displayName)
             .accessibilityIdentifier("keys.context.enabled.\(item.id)")
 
+            if let prefix = item.prefix {
+                Text(prefix)
+                    .font(.caption2.monospaced().weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 5).padding(.vertical, 1)
+                    .background(AccountControlPalette.surface(colorScheme), in: Capsule())
+                    .accessibilityLabel(L10n.t("Group prefix") + ": " + prefix)
+            }
+
             Text(item.displayName)
                 .font(.caption.monospaced())
                 .lineLimit(1).truncationMode(.middle)

@@ -149,21 +149,36 @@ test('an ID oh-my-pi does not know still gets documented reasoning levels and im
   assert.equal(slug.get('deepseek-v4.1-flash').default_reasoning_level, 'high');
 });
 
-test('provider prefixes stay in model IDs but not in client-facing labels', async t => {
+test('provider prefixes appear in model IDs and client-facing labels', async t => {
   const home = await homeFor(t);
   const id = 'ali/qwen3.8-max';
   await apply(home, ['codex', 'opencode', 'claude'], { ...value, models: [{ id }] });
 
   const codex = await readJSON(home, '.codex/wikivibe-models.json');
   assert.equal(codex.models[0].slug, id);
-  assert.equal(codex.models[0].display_name, 'WikiVibe · qwen3.8-max');
+  assert.equal(codex.models[0].display_name, 'WikiVibe · ali/qwen3.8-max');
 
   const opencode = await readJSON(home, '.config/opencode/opencode.json');
-  assert.equal(opencode.provider.wikivibe.models[id].name, 'qwen3.8-max');
+  assert.equal(opencode.provider.wikivibe.models[id].name, 'ali/qwen3.8-max');
   assert.ok(Object.hasOwn(opencode.provider.wikivibe.models, id));
 
   const claude = await readJSON(home, '.claude/settings.json');
-  assert.deepEqual(claude.modelPicker.options[0], { model: id, label: 'WikiVibe · qwen3.8-max' });
+  assert.deepEqual(claude.modelPicker.options[0], { model: id, label: 'WikiVibe · ali/qwen3.8-max' });
+
+  // A label this plugin wrote before prefixes were shown is ours and is
+  // refreshed; a name the user chose is left alone.
+  const file = path.join(home, '.config/opencode/opencode.json');
+  const seeded = JSON.parse(await fs.readFile(file, 'utf8'));
+  seeded.provider.wikivibe.models[id].name = 'qwen3.8-max';
+  await fs.writeFile(file, JSON.stringify(seeded));
+  await apply(home, ['opencode'], { ...value, models: [{ id }] });
+  assert.equal((await readJSON(home, '.config/opencode/opencode.json')).provider.wikivibe.models[id].name, id);
+
+  const renamed = JSON.parse(await fs.readFile(file, 'utf8'));
+  renamed.provider.wikivibe.models[id].name = 'my fast model';
+  await fs.writeFile(file, JSON.stringify(renamed));
+  await apply(home, ['opencode'], { ...value, models: [{ id }] });
+  assert.equal((await readJSON(home, '.config/opencode/opencode.json')).provider.wikivibe.models[id].name, 'my fast model');
 });
 
 test('native catalogs retain every ID, current image selection and user roles; restore returns exact originals', async t => {

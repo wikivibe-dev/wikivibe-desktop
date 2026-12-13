@@ -242,8 +242,9 @@ function openCodeConfig(text, value, agent, root, removeImages) {
     const models = Object.fromEntries(value.models.map(model => {
       const id = model.id;
       const previous = entry?.models?.[id] ?? {};
-      const displayName = displayModelID(id);
-      const next = { ...previous, name: previous.name === `${id} · image: use wikivibe_images.generate_image` || previous.name === id ? displayName : (previous.name ?? displayName),
+      const managed = previous.name === id || previous.name === displayModelID(id)
+        || previous.name === `${id} · image: use wikivibe_images.generate_image`;
+      const next = { ...previous, name: managed ? id : (previous.name ?? id),
         provider: { npm: responseAPI(value, model) ? '@ai-sdk/openai' : '@ai-sdk/openai-compatible' } };
       if (model.contextWindow !== undefined) next.limit = { ...(object(previous.limit) ? previous.limit : {}), context: model.contextWindow };
       if (previous.name === `${id} · image: use wikivibe_images.generate_image`) {
@@ -623,7 +624,7 @@ function codexCatalog(models) {
     const capabilityID = displayModelID(id);
     const image = isImageModel(model);
     return {
-      slug: id, display_name: `WikiVibe · ${capabilityID}`, description: capabilityID === 'gemini-3.1-flash-lite-preview'
+      slug: id, display_name: `WikiVibe · ${id}`, description: capabilityID === 'gemini-3.1-flash-lite-preview'
         ? 'WikiVibe; Google Preview снят с обслуживания, маршрут шлюза и reasoning не проверены.'
         : image ? 'Image model. Native generation depends on the client and gateway; image reasoning levels are not declared by the catalog.'
           : 'WikiVibe; совместимость Responses и инструментов не проверена.',
@@ -680,7 +681,7 @@ function render(agent, rel, bytes, value, root, merge = false, providerId = 'wik
       api: 'openai-completions', authHeader: true,
       models: value.models.map(model => ({
         ...existing?.models?.find(row => row.id === model.id),
-        id: model.id, name: displayModelID(model.id),
+        id: model.id, name: model.id,
         api: responseAPI(value, model) ? 'openai-responses' : 'openai-completions',
         ...(model.contextWindow !== undefined ? { contextWindow: model.contextWindow } : {}),
         ...(hasImageInput(model) ? { input: ['text', 'image'] } : {})
@@ -697,7 +698,7 @@ function render(agent, rel, bytes, value, root, merge = false, providerId = 'wik
     protocols.wikivibe = 'openai';
     providers.wikivibe = value.models.map(model => {
       const old = previous.find(row => row.id === model.id) ?? {};
-      return { ...old, id: model.id, name: displayModelID(model.id), baseUrl: value.baseUrl,
+      return { ...old, id: model.id, name: model.id, baseUrl: value.baseUrl,
         envKey: 'WIKIVIBE_API_KEY', wireApi: responseAPI(value, model) ? 'responses' : 'chat-completions',
         ...(model.contextWindow !== undefined ? { generationConfig: { ...old.generationConfig, contextWindowSize: model.contextWindow } } : {}),
         ...(isImageModel(model) ? { supportsImageGeneration: true, imageOnly: true } : {}) };
@@ -711,7 +712,7 @@ function render(agent, rel, bytes, value, root, merge = false, providerId = 'wik
     if (ours.some(row => own(row, 'apiKeyHelper'))) fail('Droid: apiKeyHelper конфликтует с выбранным ключом.');
     config.customModels = [...current.filter(row => !wikiRoute(row.baseUrl)), ...value.models.map(model => ({
       ...ours.find(row => row.model === model.id),
-      model: model.id, displayName: `WikiVibe · ${displayModelID(model.id)}`,
+      model: model.id, displayName: `WikiVibe · ${model.id}`,
       baseUrl: value.baseUrl, apiKey: value.apiKey,
       provider: responseAPI(value, model) ? 'openai' : 'generic-chat-completion-api',
       ...(model.contextWindow !== undefined ? { maxContextLimit: model.contextWindow } : {}),
@@ -728,7 +729,7 @@ function render(agent, rel, bytes, value, root, merge = false, providerId = 'wik
       // Merge keeps the user's own picker rows and replaces only plugin-labelled ones.
       const options = (picker.options ?? []).filter(row => !(merge && typeof row.label === 'string' && row.label.startsWith('WikiVibe · ')));
       if (options.some(row => value.models.some(model => model.id === row.model))) fail('Claude Code: модель уже существует в пользовательском modelPicker.');
-      picker.options = [...options, ...value.models.map(({ id }) => ({ model: id, label: `WikiVibe · ${displayModelID(id)}` }))];
+      picker.options = [...options, ...value.models.map(({ id }) => ({ model: id, label: `WikiVibe · ${id}` }))];
       picker.replaceBuiltInOptions = true;
       if (obsolete.size && Array.isArray(config.availableModels)) config.availableModels = config.availableModels.filter(id => !obsolete.has(id));
       expandAllowlist(config, 'availableModels', value.models.map(({ id }) => id));

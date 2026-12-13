@@ -1,6 +1,7 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Group prefix": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Префикс группы"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"分组前缀"}}}},
     "Statistics": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Статистика"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"统计"}}}},
     "Spent this month": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Расходы за месяц"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"本月支出"}}}},
     "Requests today": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Запросов сегодня"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"今日请求数"}}}},

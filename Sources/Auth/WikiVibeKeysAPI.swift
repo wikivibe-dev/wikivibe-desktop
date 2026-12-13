@@ -115,6 +115,13 @@ struct WikiVibeModel: Hashable, Sendable {
         guard let slash = id.firstIndex(of: "/"), slash > id.startIndex, id.index(after: slash) < id.endIndex else { return id }
         return String(id[id.index(after: slash)...])
     }
+
+    /// The key group's routing prefix, e.g. `gptT` in `gptT/gpt-6-sol`. The full
+    /// ID stays the route; the prefix is only what the panel makes visible.
+    var prefix: String? {
+        guard let slash = id.firstIndex(of: "/"), slash > id.startIndex else { return nil }
+        return String(id[..<slash])
+    }
     var documentedContextWindow: Int? {
         switch displayName {
         case "gemini-3.8-flash", "gemini-3.1-flash-lite-preview": return 1_048_576

@@ -157,7 +157,7 @@ struct WikiVibeAPIKeysView: View {
                         DisclosureGroup(L10n.t("View available models")) {
                             VStack(alignment: .leading, spacing: 4) {
                                 ForEach(model.models, id: \.self) { item in
-                                    Text("\(item.displayName) · \(WikiVibeKeysController.contextLabel(model.contextWindows[item.id]))").font(.caption.monospaced())
+                                    Text("\(item.id) · \(WikiVibeKeysController.contextLabel(model.contextWindows[item.id]))").font(.caption.monospaced())
                                 }
                             }.frame(maxWidth: .infinity, alignment: .leading)
                         }
