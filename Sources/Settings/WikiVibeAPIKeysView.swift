@@ -45,6 +45,12 @@ struct WikiVibeAPIKeysView: View {
                 .accessibilityIdentifier("keys.reload")
                 .disabled(model.isBusy)
             }
+            Picker(L10n.t("Account keys"), selection: Binding(get: { model.scope }, set: { scope in
+                Task { await model.changeScope(scope, auth: auth) }
+            })) {
+                Text(KeyScope.personal.title).tag(KeyScope.personal)
+                Text(KeyScope.team.title).tag(KeyScope.team)
+            }.pickerStyle(.segmented).labelsHidden()
             if model.hasLoaded && !model.keys.isEmpty {
                 Text(L10n.t("API keys loaded: \(model.keys.count)")).font(.caption).foregroundStyle(.secondary)
                     .accessibilityIdentifier("keys.loaded")
@@ -107,6 +113,7 @@ struct WikiVibeAPIKeysView: View {
             .controlSize(.regular)
             .accessibilityIdentifier("keys.loadModels")
             .disabled(model.isBusy || model.selectedKey?.isUsable != true)
+            if !model.models.isEmpty { modelSelection }
             if model.effectiveAgents.contains(.opencode) {
                 Toggle(L10n.t("Combine identical WikiVibe routes in OpenCode"), isOn: $model.mergeOpenCodeRoutes)
                     .toggleStyle(AetherCheckboxStyle())
@@ -134,6 +141,29 @@ struct WikiVibeAPIKeysView: View {
         }
     }
 
+    private var modelSelection: some View {
+        VStack(alignment: .leading) {
+            HStack {
+                Text("\(model.selectedModels.count) / \(model.models.count)").monospacedDigit()
+                Button(L10n.t("All models")) { model.selectModels(Set(model.models.map(\.id))) }
+                Button(L10n.t("Clear selection")) { model.selectModels([]) }
+            }
+            ScrollView {
+                LazyVStack(alignment: .leading) {
+                    ForEach(model.models, id: \.id) { item in
+                        Toggle(item.id, isOn: Binding(get: { model.selectedModels.contains(item.id) }, set: { enabled in
+                            var ids = model.selectedModels
+                            if enabled { ids.insert(item.id) } else { ids.remove(item.id) }
+                            model.selectModels(ids)
+                        })).toggleStyle(AetherCheckboxStyle()).font(.caption.monospaced())
+                    }
+                }
+            }.frame(maxHeight: 180)
+            Text(L10n.t("Only selected models will remain in the managed WikiVibe catalog."))
+                .font(.caption).foregroundStyle(.secondary)
+        }.disabled(model.isBusy)
+    }
+
     private func previewView(_ report: WikiVibeAgentReport) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(model.isRestoring ? L10n.t("Restore agent configurations") : L10n.t("Review agent configuration changes"))
@@ -153,10 +183,11 @@ struct WikiVibeAPIKeysView: View {
                                 .foregroundStyle(.orange)
                         }
                         catalogChanges(report)
-                        Text(L10n.t("Available models: \(model.models.count)"))
+                        Text(model.scope.title)
+                        Text(L10n.t("Available models: \(model.selectedModels.count)"))
                         DisclosureGroup(L10n.t("View available models")) {
                             VStack(alignment: .leading, spacing: 4) {
-                                ForEach(model.models, id: \.self) { item in
+                                ForEach(model.models.filter { model.selectedModels.contains($0.id) }, id: \.self) { item in
                                     Text("\(item.id) · \(WikiVibeKeysController.contextLabel(model.contextWindows[item.id]))").font(.caption.monospaced())
                                 }
                             }.frame(maxWidth: .infinity, alignment: .leading)

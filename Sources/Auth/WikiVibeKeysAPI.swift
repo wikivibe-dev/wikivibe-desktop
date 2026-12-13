@@ -107,6 +107,20 @@ protocol WikiVibeKeysAPIInterface: Sendable {
     func keys(accessToken: String) async throws -> [WikiVibeAccountKey]
 }
 
+enum KeyScope: String, Sendable {
+    case personal, team
+    var title: String { self == .team ? L10n.t("Team keys") : L10n.t("Personal keys") }
+    var suffix: String { self == .team ? ".team" : "" }
+}
+
+struct ScopedKeys: WikiVibeKeysAPIInterface {
+    let api: WikiVibeKeysAPI
+    let scope: KeyScope
+    func keys(accessToken: String) async throws -> [WikiVibeAccountKey] {
+        try await api.keys(accessToken: accessToken, scope: scope)
+    }
+}
+
 struct WikiVibeModel: Hashable, Sendable {
     let id: String
     let type: String?
@@ -174,12 +188,16 @@ final class WikiVibeKeysAPI: WikiVibeKeysAPIInterface, @unchecked Sendable {
         let data: [Item]
     }
     func keys(accessToken: String) async throws -> [WikiVibeAccountKey] {
+        try await keys(accessToken: accessToken, scope: .personal)
+    }
+    func keys(accessToken: String, scope: KeyScope) async throws -> [WikiVibeAccountKey] {
         var page = 1
         var result = [WikiVibeAccountKey]()
         var ids = Set<Int>()
         repeat {
             var url = URLComponents(url: WikiVibeAuthContract.api.appendingPathComponent("/api/v1/keys"), resolvingAgainstBaseURL: false)!
             url.queryItems = [URLQueryItem(name: "page", value: String(page)), URLQueryItem(name: "page_size", value: "100")]
+            url.queryItems?.append(URLQueryItem(name: "scope", value: scope.rawValue))
             let data = try await get(url.url!, bearer: accessToken, account: true)
             let decoder = JSONDecoder()
             decoder.dateDecodingStrategy = .custom { decoder in

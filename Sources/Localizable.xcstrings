@@ -1,6 +1,10 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Team keys": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Командные"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"团队密钥"}}}},
+    "Personal keys": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Личные"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"个人密钥"}}}},
+    "Clear selection": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Снять выбор"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"取消全选"}}}},
+    "Only selected models will remain in the managed WikiVibe catalog.": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"В каталоге WikiVibe у агентов останутся только выбранные модели."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"代理的 WikiVibe 目录将只保留选中的模型。"}}}},
     "Group prefix": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Префикс группы"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"分组前缀"}}}},
     "Statistics": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Статистика"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"统计"}}}},
     "Spent this month": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Расходы за месяц"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"本月支出"}}}},

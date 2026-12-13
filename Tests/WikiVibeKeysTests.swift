@@ -1,4 +1,5 @@
 import XCTest
+import SwiftUI
 import CryptoKit
 @testable import Codenotch
 
@@ -16,6 +17,46 @@ final class WikiVibeKeysTests: XCTestCase {
         configuration.protocolClasses = [KeysProtocol.self]
         client = URLSession(configuration: configuration)
         return WikiVibeKeysAPI(client: client)
+    }
+
+    func testTeamSelectionIsolatedAndApplied() async throws {
+        let fixture = KeysAuthFixture(refreshStarted: nil)
+        let auth = WikiVibeAuthCoordinator(api: fixture, store: KeysStore(fixture.initial))
+        await auth.restore(); auth.stopWalletPolling()
+        let service = api { request in
+            if request.url?.path == "/v1/models" {
+                guard request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture-team" else { return (403, "") }
+                return (200, #"{"data":[{"id":"a/chat"},{"id":"b/chat"}]}"#)
+            }
+            let team = request.url?.query?.contains("scope=team") == true
+            return (200, #"{"code":0,"data":{"pages":1,"items":[{"id":1,"name":"test","key":"fixture-\#(team ? "team" : "personal")","status":"active"}]}}"#)
+        }
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        let suite = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: home) }
+        let model = WikiVibeKeysController(api: service, service: WikiVibeAgentService(home: home), defaults: defaults)
+        await model.load(auth: auth)
+        model.selectedKeyID = 1
+        await model.changeScope(.team, auth: auth)
+        XCTAssertNil(model.selectedKeyID)
+        model.selectedKeyID = 1
+        model.agents = [.pi]
+        await model.loadModels(auth: auth)
+        model.selectModels([])
+        XCTAssertFalse(model.canPreview)
+        model.selectModels(["b/chat"])
+        let view = NSHostingView(rootView: WikiVibeAPIKeysView(auth: auth, model: model).frame(width: 420))
+        XCTAssertGreaterThan(view.fittingSize.height, 180)
+        await model.prepare(auth: auth)
+        await model.apply(auth: auth)
+        let config = try String(contentsOf: home.appendingPathComponent(".pi/agent/models.json"), encoding: .utf8)
+        XCTAssertTrue(config.contains("fixture-team") && config.contains("b/chat"))
+        XCTAssertFalse(config.contains("a/chat"))
+        await model.changeScope(.personal, auth: auth)
+        XCTAssertEqual(model.selectedKeyID, 1)
+        XCTAssertTrue(model.models.isEmpty && model.selectedModels.isEmpty)
     }
 
     func testContextPreferencesAreScopedAndPreviewChangesRequireConfirmation() async throws {

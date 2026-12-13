@@ -164,11 +164,37 @@ final class WikiVibeKeysController: ObservableObject {
     @Published var mergeOpenCodeRoutes = false {
         didSet { cancelPreview() }
     }
+    @Published private(set) var scope: KeyScope = .personal
+    @Published private(set) var selectedModels = Set<String>()
+    private var followsCatalog = true
+
+    func changeScope(_ next: KeyScope, auth: WikiVibeAuthCoordinator) async {
+        guard !isBusy, scope != next else { return }
+        clear()
+        scope = next
+        await load(auth: auth)
+    }
+
+    func selectModels(_ ids: Set<String>) {
+        guard !isBusy else { return }
+        cancelPreview()
+        followsCatalog = ids.count == models.count && !ids.isEmpty
+        selectedModels = ids
+        result = nil
+        error = nil
+    }
+
+    private func updateCatalog(_ catalog: [WikiVibeModel]) {
+        let available = Set(catalog.map(\.id))
+        selectedModels = followsCatalog ? available : selectedModels.intersection(available)
+        models = catalog
+    }
+
     @Published var selectedKeyID: Int? {
         didSet {
             invalidatePreview()
             mergeOpenCodeRoutes = false
-            if let ownerID { defaults.set(selectedKeyID, forKey: "apiKeys.selectedKey.\(ownerID)") }
+            if let ownerID { defaults.set(selectedKeyID, forKey: "apiKeys.selectedKey.\(ownerID)\(scope.suffix)") }
             contextWindows = loadContextWindows()
         }
     }
@@ -194,9 +220,9 @@ final class WikiVibeKeysController: ObservableObject {
     var effectiveAgents: [WikiVibeAgent] {
         WikiVibeAgent.allCases.filter { agents.contains($0) && $0.supports(selectedKey?.protocols) }
     }
-    var canPreview: Bool { selectedKey?.isUsable == true && !effectiveAgents.isEmpty && !isBusy }
+    var canPreview: Bool { selectedKey?.isUsable == true && !effectiveAgents.isEmpty && !isBusy && (models.isEmpty || !selectedModels.isEmpty) }
     private func contextStorageKey(ownerID: Int, keyID: Int, gateway: WikiVibeGateway) -> String {
-        "apiKeys.contextWindows.\(ownerID).\(keyID).\(gateway.rawValue)"
+        "apiKeys.contextWindows.\(ownerID).\(keyID).\(gateway.rawValue)\(scope.suffix)"
     }
     private func loadContextWindows() -> [String: Int] {
         guard let ownerID, let selectedKeyID,
@@ -218,6 +244,7 @@ final class WikiVibeKeysController: ObservableObject {
     func clear() {
         generation = UUID()
         ownerID = nil
+        scope = .personal
         selectedKeyID = nil
         contextWindows = [:]
         keys = []; models = []; pending = nil; preview = nil; result = nil
@@ -227,6 +254,8 @@ final class WikiVibeKeysController: ObservableObject {
     private func invalidatePreview() {
         generation = UUID(); isBusy = false
         preview = nil; pending = nil; models = []; result = nil; error = nil
+        selectedModels = []
+        followsCatalog = true
         installationAgent = nil; installationMessage = nil
     }
     func cancelPreview() { preview = nil; pending = nil; installationAgent = nil }
@@ -240,11 +269,11 @@ final class WikiVibeKeysController: ObservableObject {
         ownerID = id; isBusy = true; error = nil
         defer { if generation == requestID { isBusy = false } }
         do {
-            let fetched = try await auth.accountAPIKeys(using: api)
+            let fetched = try await auth.accountAPIKeys(using: ScopedKeys(api: api, scope: scope))
             try Task.checkCancellation()
             guard generation == requestID, auth.account?.id == id else { return }
             keys = fetched; hasLoaded = true
-            let savedID = defaults.object(forKey: "apiKeys.selectedKey.\(id)") as? Int
+            let savedID = defaults.object(forKey: "apiKeys.selectedKey.\(id)\(scope.suffix)") as? Int
             selectedKeyID = fetched.first(where: { $0.id == (selectedKeyID ?? savedID) && $0.isUsable })?.id
         } catch is CancellationError { }
         catch { if generation == requestID { keys = []; selectedKeyID = nil; self.error = safeMessage(error) } }
@@ -259,7 +288,7 @@ final class WikiVibeKeysController: ObservableObject {
             let catalog = try await api.models(gateway: gateway, key: secret)
             try Task.checkCancellation()
             guard generation == requestID, auth.account?.id == ownerID else { return }
-            models = catalog
+            updateCatalog(catalog)
         } catch is CancellationError { }
         catch { if generation == requestID { self.error = safeMessage(error) } }
     }
@@ -282,8 +311,11 @@ final class WikiVibeKeysController: ObservableObject {
                 let catalog = try await api.models(gateway: gateway, key: secret)
                 try Task.checkCancellation()
                 guard generation == requestID, auth.account?.id == ownerID else { return }
-                models = catalog; chosen = targets
-                value = .init(apiKey: secret, baseUrl: gateway.rawValue, models: catalog.map { .init(id: $0.id, type: $0.type, protocols: $0.protocols, contextWindow: contextWindows[$0.id]) }, protocols: key.protocols)
+                updateCatalog(catalog)
+                guard !selectedModels.isEmpty else { throw WikiVibeKeysError.noCompatibleModels }
+                chosen = targets
+                let included = catalog.filter { selectedModels.contains($0.id) }
+                value = .init(apiKey: secret, baseUrl: gateway.rawValue, models: included.map { .init(id: $0.id, type: $0.type, protocols: $0.protocols, contextWindow: contextWindows[$0.id]) }, protocols: key.protocols)
             }
             guard !chosen.isEmpty else { throw WikiVibeKeysError.unusableKey }
             var request = WikiVibeAgentRequest(operation: restore ? "previewRestore" : "preview", agentIds: chosen.map(\.rawValue), value: value)
