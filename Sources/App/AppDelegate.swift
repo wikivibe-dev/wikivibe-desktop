@@ -237,7 +237,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.delegate = self
             window.appearance = preferences.appTheme.windowAppearance
             window.contentView = NSHostingView(rootView: WikiVibeAccountView(auth: auth, preferences: preferences, performance: performance, updater: updater))
-            window.contentMinSize = NSSize(width: 420, height: 360)
+            window.contentMinSize = NSSize(width: 420, height: 240)
             if !window.setFrameUsingName("WikiVibeAccountWindow") { window.center() }
             window.setFrameAutosaveName("WikiVibeAccountWindow")
             accountWindow = window

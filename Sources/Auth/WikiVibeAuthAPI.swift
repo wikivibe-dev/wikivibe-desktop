@@ -13,9 +13,9 @@ protocol WikiVibeAuthAPIInterface: Sendable {
     func account(for session: WikiVibeSession) async throws -> WikiVibeAccount
     func wallet(for session: WikiVibeSession) async throws -> WikiVibeWallet
     func spending(for session: WikiVibeSession) async throws -> AccountSpending
-    func usageTotals(for session: WikiVibeSession, from: String, to: String, keyID: Int?) async throws -> UsageTotals
-    func usageTrend(for session: WikiVibeSession, from: String, to: String) async throws -> [UsageDay]
-    func usageModels(for session: WikiVibeSession, from: String, to: String) async throws -> [UsageModelCost]
+    func usageTotals(for session: WikiVibeSession, from: String, to: String, timeZone: TimeZone, keyID: Int?) async throws -> UsageTotals
+    func usageTrend(for session: WikiVibeSession, from: String, to: String, timeZone: TimeZone) async throws -> [UsageDay]
+    func usageModels(for session: WikiVibeSession, from: String, to: String, timeZone: TimeZone) async throws -> [UsageModelCost]
     func revoke(refreshToken: String) async
 }
 
@@ -330,33 +330,35 @@ struct WikiVibeAuthAPI: WikiVibeAuthAPIInterface {
     // MARK: - Usage
 
     func spending(for session: WikiVibeSession) async throws -> AccountSpending {
-        try await get(path: "/api/v1/usage/dashboard/stats", token: session.accessToken)
+        try await get(path: "/api/v1/usage/dashboard/stats", token: session.accessToken,
+                      query: [URLQueryItem(name: "timezone", value: TimeZone.current.identifier)])
     }
 
     private struct TrendPayload: Decodable { let trend: [UsageDay] }
     private struct ModelsPayload: Decodable { let models: [UsageModelCost] }
 
     /// The caller owns calendar boundaries. Forward yyyy-MM-dd without a time zone conversion.
-    private func dates(_ from: String, _ to: String) -> [URLQueryItem] {
-        [URLQueryItem(name: "start_date", value: from), URLQueryItem(name: "end_date", value: to)]
+    private func dates(_ from: String, _ to: String, _ zone: TimeZone) -> [URLQueryItem] {
+        [URLQueryItem(name: "start_date", value: from), URLQueryItem(name: "end_date", value: to),
+         URLQueryItem(name: "timezone", value: zone.identifier)]
     }
 
-    func usageTotals(for session: WikiVibeSession, from: String, to: String, keyID: Int?) async throws -> UsageTotals {
-        var query = dates(from, to)
+    func usageTotals(for session: WikiVibeSession, from: String, to: String, timeZone: TimeZone = .current, keyID: Int?) async throws -> UsageTotals {
+        var query = dates(from, to, timeZone)
         if let keyID { query.append(URLQueryItem(name: "api_key_id", value: String(keyID))) }
         return try await get(path: "/api/v1/usage/stats", token: session.accessToken, query: query)
     }
 
-    func usageTrend(for session: WikiVibeSession, from: String, to: String) async throws -> [UsageDay] {
-        var query = dates(from, to)
+    func usageTrend(for session: WikiVibeSession, from: String, to: String, timeZone: TimeZone = .current) async throws -> [UsageDay] {
+        var query = dates(from, to, timeZone)
         query.append(URLQueryItem(name: "granularity", value: "day"))
         let payload: TrendPayload = try await get(path: "/api/v1/usage/dashboard/trend", token: session.accessToken, query: query)
         return payload.trend
     }
 
-    func usageModels(for session: WikiVibeSession, from: String, to: String) async throws -> [UsageModelCost] {
+    func usageModels(for session: WikiVibeSession, from: String, to: String, timeZone: TimeZone = .current) async throws -> [UsageModelCost] {
         let payload: ModelsPayload = try await get(path: "/api/v1/usage/dashboard/models", token: session.accessToken,
-                                                   query: dates(from, to))
+                                                   query: dates(from, to, timeZone))
         return payload.models
     }
 

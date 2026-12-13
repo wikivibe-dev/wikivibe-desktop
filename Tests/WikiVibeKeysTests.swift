@@ -583,19 +583,19 @@ private actor KeysAuthFixture: WikiVibeAuthAPIInterface {
         self.refreshStarted = refreshStarted
         self.trendStarted = trendStarted
     }
-    func usageTotals(for session: WikiVibeSession, from: String, to: String, keyID: Int?) async throws -> UsageTotals {
+    func usageTotals(for session: WikiVibeSession, from: String, to: String, timeZone: TimeZone, keyID: Int?) async throws -> UsageTotals {
         reportAttempts += 1
         guard session.accessToken == "rotated-access" else { throw WikiVibeAuthError.sessionExpired }
         return UsageTotals(requests: 27)
     }
-    func usageTrend(for session: WikiVibeSession, from: String, to: String) async throws -> [UsageDay] {
+    func usageTrend(for session: WikiVibeSession, from: String, to: String, timeZone: TimeZone) async throws -> [UsageDay] {
         if let trendStarted {
             await withCheckedContinuation { trendContinuation = $0; trendStarted.fulfill() }
         }
         return [UsageDay(date: from, actualCost: 1)]
     }
     func releaseTrend() { trendContinuation?.resume(); trendContinuation = nil }
-    func usageModels(for session: WikiVibeSession, from: String, to: String) async throws -> [UsageModelCost] {
+    func usageModels(for session: WikiVibeSession, from: String, to: String, timeZone: TimeZone) async throws -> [UsageModelCost] {
         [UsageModelCost(model: "example", actualCost: 2)]
     }
     func expireAccess() { expired = true }

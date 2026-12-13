@@ -84,7 +84,7 @@ struct WikiVibeAccountView: View {
     }
     private var sections: [AccountWindowLayout.Card] {
         layout.visibleCards.filter { card in
-            card.tab == tab && (card != .models || (layout.isVisible(.apiKeys) && !keys.models.isEmpty))
+            card.tab == tab && (card != .account || auth.account == nil) && (card != .models || (layout.isVisible(.apiKeys) && !keys.models.isEmpty))
         }
     }
 
@@ -96,12 +96,6 @@ struct WikiVibeAccountView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: layout.density.spacing) {
                     header(compact: width < 610)
-                    Picker("WikiVibe", selection: $preferences.dashboardTab) {
-                        ForEach(DashboardTab.allCases, id: \.self) { tab in Text(tab.title).tag(tab) }
-                    }
-                    .labelsHidden().pickerStyle(.segmented)
-                    .frame(maxWidth: 380)
-                    .accessibilityIdentifier("dashboard.tabs")
                     if sections.isEmpty {
                         Text(L10n.t("All cards are hidden. Use Customize to show them again."))
                             .foregroundStyle(.secondary)
@@ -139,7 +133,7 @@ struct WikiVibeAccountView: View {
                 .ignoresSafeArea()
             }
         }
-        .frame(minWidth: 420, minHeight: 360)
+        .frame(minWidth: 420, minHeight: 240)
         .buttonStyle(SettingsButtonStyle(dashboard: true))
         .tint(AccountControlPalette.accent)
         .task {
@@ -160,12 +154,14 @@ struct WikiVibeAccountView: View {
 
     private func header(compact: Bool) -> some View {
         HStack(spacing: 14) {
-            WikiVibeLogo(size: 42)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("WikiVibe").font(.title2.bold())
-                Text(tab.title).font(.callout).foregroundStyle(.secondary)
+            WikiVibeLogo(size: 30)
+            Picker("WikiVibe", selection: $preferences.dashboardTab) {
+                ForEach(DashboardTab.allCases, id: \.self) { tab in Text(tab.title).tag(tab) }
             }
-            Spacer(minLength: 12)
+            .labelsHidden().pickerStyle(.segmented)
+            .frame(maxWidth: 380)
+            .accessibilityIdentifier("dashboard.tabs")
+            Spacer(minLength: 0)
             Button {
                 isCustomizing.toggle()
             } label: {
@@ -184,16 +180,6 @@ struct WikiVibeAccountView: View {
             .popover(isPresented: $isCustomizing, arrowEdge: .bottom) {
                 layoutEditor
             }
-            Button {
-                preferences.accountWindowLayout = AccountWindowLayout()
-            } label: {
-                Image(systemName: "arrow.counterclockwise")
-            }
-            .buttonStyle(SettingsButtonStyle(dashboard: true))
-            .controlSize(.regular)
-            .accessibilityLabel(L10n.t("Reset window layout"))
-            .help(L10n.t("Reset window layout"))
-            .accessibilityIdentifier("layout.reset")
         }
         .padding(.bottom, 2)
     }
@@ -505,6 +491,20 @@ struct WikiVibeAccountView: View {
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    if auth.account != nil {
+                        accountSection
+                        Divider()
+                    }
+                    Button {
+                        preferences.accountWindowLayout = AccountWindowLayout()
+                    } label: {
+                        Label(L10n.t("Reset window layout"), systemImage: "arrow.counterclockwise")
+                    }
+                    .buttonStyle(SettingsButtonStyle(dashboard: true))
+                    .controlSize(.regular)
+                    .accessibilityLabel(L10n.t("Reset window layout"))
+                    .help(L10n.t("Reset window layout"))
+                    .accessibilityIdentifier("layout.reset")
                     Label(L10n.t("Widget and language"), systemImage: "slider.horizontal.3")
                         .font(.subheadline.bold())
                     widgetControls
@@ -550,7 +550,7 @@ struct WikiVibeAccountView: View {
                 .fixedSize(horizontal: false, vertical: true)
             Divider()
             Text(L10n.t("Card order and visibility")).font(.subheadline.bold())
-            let cards = layout.cards(on: tab)
+            let cards = layout.cards(on: tab).filter { $0 != .account || auth.account == nil }
             ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
                 HStack(spacing: 8) {
                     Toggle(card.title, isOn: Binding(

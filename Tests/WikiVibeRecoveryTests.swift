@@ -273,7 +273,8 @@ private final class RecoveryProtocol: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         if request.url?.path == "/api/v1/usage/dashboard/stats" {
             XCTAssertEqual(request.httpMethod, "GET")
-            XCTAssertNil(request.url?.query)
+            XCTAssertEqual(URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems,
+                           [URLQueryItem(name: "timezone", value: TimeZone.current.identifier)])
             XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer old-access")
         }
         guard let step = Self.transport?.next() else {

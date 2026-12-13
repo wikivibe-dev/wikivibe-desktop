@@ -226,16 +226,16 @@ final class WikiVibeAuthCoordinator: ObservableObject {
 
     /// Only the credential rotation is shared. Each report belongs to its caller's
     /// task, never to the wallet poll, the dashboard throttle or another report.
-    func usageTotals(from: String, to: String, keyID: Int? = nil) async throws -> UsageTotals {
-        try await report { try await api.usageTotals(for: $0, from: from, to: to, keyID: keyID) }
+    func usageTotals(from: String, to: String, timeZone: TimeZone = .current, keyID: Int? = nil) async throws -> UsageTotals {
+        try await report { try await api.usageTotals(for: $0, from: from, to: to, timeZone: timeZone, keyID: keyID) }
     }
 
-    func usageTrend(from: String, to: String) async throws -> [UsageDay] {
-        try await report { try await api.usageTrend(for: $0, from: from, to: to) }
+    func usageTrend(from: String, to: String, timeZone: TimeZone = .current) async throws -> [UsageDay] {
+        try await report { try await api.usageTrend(for: $0, from: from, to: to, timeZone: timeZone) }
     }
 
-    func usageModels(from: String, to: String) async throws -> [UsageModelCost] {
-        try await report { try await api.usageModels(for: $0, from: from, to: to) }
+    func usageModels(from: String, to: String, timeZone: TimeZone = .current) async throws -> [UsageModelCost] {
+        try await report { try await api.usageModels(for: $0, from: from, to: to, timeZone: timeZone) }
     }
 
     private func report<Value: Sendable>(_ read: (WikiVibeSession) async throws -> Value) async throws -> Value {

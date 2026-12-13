@@ -655,15 +655,15 @@ private final class StubAuthAPI: WikiVibeAuthAPIInterface, @unchecked Sendable {
         AccountSpending(today: 1, total: 2)
     }
 
-    func usageTotals(for session: WikiVibeSession, from: String, to: String, keyID: Int?) async throws -> UsageTotals {
+    func usageTotals(for session: WikiVibeSession, from: String, to: String, timeZone: TimeZone, keyID: Int?) async throws -> UsageTotals {
         throw WikiVibeAuthError.transport("unexpected usage request")
     }
 
-    func usageTrend(for session: WikiVibeSession, from: String, to: String) async throws -> [UsageDay] {
+    func usageTrend(for session: WikiVibeSession, from: String, to: String, timeZone: TimeZone) async throws -> [UsageDay] {
         throw WikiVibeAuthError.transport("unexpected usage request")
     }
 
-    func usageModels(for session: WikiVibeSession, from: String, to: String) async throws -> [UsageModelCost] {
+    func usageModels(for session: WikiVibeSession, from: String, to: String, timeZone: TimeZone) async throws -> [UsageModelCost] {
         throw WikiVibeAuthError.transport("unexpected usage request")
     }
 

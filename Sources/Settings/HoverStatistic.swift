@@ -4,6 +4,7 @@ import Foundation
 struct UsagePeriod: Equatable {
     let from: String
     let to: String
+    let timeZone: TimeZone
 
     enum Preset: CaseIterable {
         case today, week, month, custom
@@ -24,6 +25,7 @@ struct UsagePeriod: Equatable {
         }
         from = day(start)
         to = day(end)
+        timeZone = calendar.timeZone
     }
 
     static func recent(_ days: Int, ending: Date = Date(), calendar: Calendar = Calendar(identifier: .gregorian)) -> Self {
@@ -104,7 +106,7 @@ final class HoverRange {
         let period = metric == .month ? UsagePeriod.currentMonth() : .previousWeek()
         request?.cancel()
         request = Task {
-            let totals = try? await auth.usageTotals(from: period.from, to: period.to)
+            let totals = try? await auth.usageTotals(from: period.from, to: period.to, timeZone: period.timeZone)
             guard !Task.isCancelled, auth.account?.id == current else { return }
             cost = totals?.actualCost
             onUpdate()

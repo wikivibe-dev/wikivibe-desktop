@@ -92,10 +92,10 @@ struct UsageDashboard<Panel: View>: View {
         let range = query.period
         let week = UsagePeriod.previousWeek()
         async let totals = query.cards.isDisjoint(with: [.summary, .tokenCounts]) ? nil :
-            try? auth.usageTotals(from: range.from, to: range.to)
-        async let trend = query.cards.contains(.trend) ? try? auth.usageTrend(from: range.from, to: range.to) : nil
-        async let models = query.cards.contains(.modelCosts) ? try? auth.usageModels(from: range.from, to: range.to) : nil
-        async let baseline = query.cards.contains(.forecast) ? try? auth.usageTotals(from: week.from, to: week.to) : nil
+            try? auth.usageTotals(from: range.from, to: range.to, timeZone: range.timeZone)
+        async let trend = query.cards.contains(.trend) ? try? auth.usageTrend(from: range.from, to: range.to, timeZone: range.timeZone) : nil
+        async let models = query.cards.contains(.modelCosts) ? try? auth.usageModels(from: range.from, to: range.to, timeZone: range.timeZone) : nil
+        async let baseline = query.cards.contains(.forecast) ? try? auth.usageTotals(from: week.from, to: week.to, timeZone: week.timeZone) : nil
         let result = await UsageReport(totals: totals, days: trend?.sorted { $0.date < $1.date },
                                        models: models?.sorted { $0.actualCost > $1.actualCost },
                                        previousWeek: baseline?.actualCost)
@@ -246,7 +246,7 @@ private struct KeySpending: View {
             previousQuery = query
             do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
             for id in query.ids where !loaded.contains(id) {
-                let total = try? await auth.usageTotals(from: period.from, to: period.to, keyID: id)
+                let total = try? await auth.usageTotals(from: period.from, to: period.to, timeZone: period.timeZone, keyID: id)
                 guard !Task.isCancelled else { return }
                 costs[id] = total?.actualCost
                 loaded.insert(id)

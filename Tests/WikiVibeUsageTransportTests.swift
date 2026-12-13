@@ -47,6 +47,23 @@ final class WikiVibeUsageTransportTests: XCTestCase {
         XCTAssertEqual(models, [])
     }
 
+    func testLocalMidnightInBothHemispheres() async throws {
+        let client = client()
+        defer { client.invalidateAndCancel() }
+        let api = WikiVibeAuthAPI(session: client)
+        for (zone, midnight, id) in [("Asia/Tashkent", "2024-02-29T19:00:00Z", 81),
+                                     ("America/Los_Angeles", "2024-03-01T08:00:00Z", 82)] {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = try XCTUnwrap(TimeZone(identifier: zone))
+            let now = try XCTUnwrap(ISO8601DateFormatter().date(from: midnight))
+            let period = UsagePeriod(start: now.addingTimeInterval(-1), end: now, calendar: calendar)
+            let totals = try await api.usageTotals(for: session, from: period.from, to: period.to,
+                                                   timeZone: period.timeZone, keyID: id)
+            XCTAssertEqual(totals.requests, 9)
+            XCTAssertEqual(UsagePeriod.previousWeek(now: now, calendar: calendar).to, "2024-02-29")
+        }
+    }
+
     func testRefusedTotalsNeverBecomeAValidSummary() async throws {
         let client = client()
         defer { client.invalidateAndCancel() }
@@ -74,13 +91,17 @@ private final class UsageProtocol: URLProtocol, @unchecked Sendable {
         XCTAssertNil(request.httpBody)
         XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer fixture-access")
         let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-        let params = query.map { "\($0.name)=\($0.value ?? "")" }.sorted().joined(separator: "&")
+        let key = query.first { $0.name == "api_key_id" }?.value
+        let expected = ["81": "Asia/Tashkent", "82": "America/Los_Angeles"][key ?? ""] ?? TimeZone.current.identifier
+        XCTAssertEqual(query.filter { $0.name == "timezone" }.compactMap(\.value), [expected])
+        let params = query.filter { $0.name != "timezone" }.map { "\($0.name)=\($0.value ?? "")" }.sorted().joined(separator: "&")
         let range = "end_date=2024-03-01&start_date=2024-02-29"
         let single = "end_date=2024-02-29&start_date=2024-02-29"
         let body: String
         var status = 200
         switch (url.path, params) {
-        case ("/api/v1/usage/stats", range):
+        case ("/api/v1/usage/stats", range), ("/api/v1/usage/stats", "api_key_id=81&" + range),
+             ("/api/v1/usage/stats", "api_key_id=82&" + range):
             body = #"{"code":0,"data":{"total_actual_cost":1.25,"total_cost":9,"total_requests":9,"total_tokens":5000000000,"total_input_tokens":10,"total_output_tokens":11,"total_cache_read_tokens":12,"total_cache_creation_tokens":13}}"#
         case ("/api/v1/usage/stats", "api_key_id=76&" + range):
             body = #"{"code":0,"data":{"total_requests":0,"total_cost":1.25,"total_tokens":null}}"#
