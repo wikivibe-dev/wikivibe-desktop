@@ -4,6 +4,59 @@ import XCTest
 
 final class DashboardEdgeTests: XCTestCase {
     @MainActor
+    func testInformerOnlySurvivesRestartAndRestoresPinnedWidget() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let prefs = Preferences(defaults: defaults)
+        XCTAssertTrue(prefs.informer.metrics.isEmpty)
+        prefs.notchVisibility = .alwaysShow
+        prefs.setWidgetShown(false)
+        prefs.informer.openAtLaunch = false
+        prefs.informer.metrics = [.tokens, .balance, .speed]
+        prefs.informer.modelID = "second"
+        let restored = Preferences(defaults: defaults)
+        XCTAssertFalse(restored.informer.openAtLaunch)
+        XCTAssertEqual(restored.notchVisibility, .hidden)
+        XCTAssertEqual(restored.informer.metrics, [.tokens, .balance, .speed])
+        XCTAssertEqual(restored.informer.model(in: ["first", "second"]), "second")
+        restored.setWidgetShown(true)
+        XCTAssertEqual(restored.notchVisibility, .alwaysShow)
+        let view = NSHostingView(rootView: InformerSettings(preferences: restored,
+                                                           performance: WikiVibePerformanceStore(defaults: defaults)))
+        let window = NSWindow(contentRect: NSRect(x: 100, y: 100, width: 390, height: 480),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = view
+        window.orderFrontRegardless()
+        defer { window.orderOut(nil) }
+        view.layoutSubtreeIfNeeded()
+        XCTAssertLessThanOrEqual(view.fittingSize.width, window.frame.width)
+        XCTAssertTrue(window.isVisible)
+    }
+
+    func testInformerSeparatesMonthFromForecastAndPreservesZero() {
+        let wallet = WikiVibeWallet(regular: 12, bonus: nil, frozen: nil, currencyName: "USD", currencySymbol: "$")
+        let spending = AccountSpending(today: 0, total: 8, todayRequests: 0, todayTokens: 12345678)
+        var info = MenuBarInformer(metrics: [.bonus, .spent, .month, .forecast, .tokens, .speed, .balance, .requests])
+        func values() -> [String] {
+            info.readings(wallet: wallet, spending: spending, month: 1, week: 6, speed: "42 tok/s").map(\.value)
+        }
+        let compact = values()
+        XCTAssertEqual(compact[0], "—")
+        XCTAssertEqual(compact[1], "−$0.00")
+        XCTAssertTrue(compact[2].contains("$1.00"))
+        XCTAssertTrue(compact[3].contains("14"))
+        XCTAssertEqual(compact[5], "42 tok/s")
+        XCTAssertEqual(compact[6], "$12.00")
+        XCTAssertTrue(compact[7].hasPrefix("0"))
+        info.compact = false
+        XCTAssertLessThan(compact[4].count, values()[4].count)
+        info.metrics = []
+        XCTAssertTrue(values().isEmpty)
+        XCTAssertFalse(info.needsSummary)
+    }
+
+    @MainActor
     func testReportStopsPollingWhenWindowIsOrderedOut() async {
         let window = NSWindow(contentRect: NSRect(x: 100, y: 100, width: 180, height: 100),
                               styleMask: [.titled], backing: .buffered, defer: false)

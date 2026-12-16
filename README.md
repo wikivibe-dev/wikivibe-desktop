@@ -8,6 +8,8 @@
 
 ## Русский
 
+Нажмите значок WikiVibe рядом с часами → «Строка меню…». Отметьте показатели, расставьте их стрелками или выберите «Только значок». Чтобы оставить один информер, отключите показ виджета и открытие окна при запуске, затем закройте окно. Для TPS выберите модель из отмеченных в карточке скорости.
+
 Открытая вкладка «Статистика» обновляется каждые 60 секунд. Если сменить вкладку или скрыть окно, автообновление отчёта приостанавливается.
 
 WikiVibe — приложение для macOS с виджетом у края экрана и меню в строке состояния.
@@ -182,6 +184,8 @@ make test TEST_FLAGS='-only-testing:WikiVibeTests/NotchEdgeTests -only-testing:W
 Значок WikiVibe взят из локального изображения размером 256×256. Более крупные размеры иконки получены масштабированием, а не из оригинала высокого разрешения. Для публичного распространения бинарной сборки ещё нужны подтверждённые права на бренд и подходящий графический исходник.
 
 ## English
+
+Click the WikiVibe icon near the clock → Menu bar… to select and reorder readings or choose Icon only. For menu-bar-only mode, disable the edge widget and opening the account window at launch, then close the window. Choose a TPS model from the speed card selection.
 
 Statistics refreshes every 60 seconds while visible. Switching tabs or hiding the window pauses report updates.
 
@@ -358,6 +362,8 @@ Agent configuration uses bundled jsonc-parser 3.3.1 (MIT) and yaml 2.8.3 (ISC). 
 The WikiVibe icon came from a 256×256 local reference image. Larger app-icon sizes are upscaled, not high-resolution originals. Public binary distribution still requires confirmed brand rights and suitable source artwork.
 
 ## 简体中文
+
+点击时钟旁的 WikiVibe 图标 → 菜单栏，选择指标并调整顺序，或选择“仅图标”。如只需菜单栏，关闭边缘小组件和启动时打开账户窗口的选项，然后关闭窗口。TPS 模型可从速度卡片中已选的模型中选择。
 
 [Linux 安装和更新（.deb 和 AppImage，X11 和 Wayland）](linux/README.md)
 

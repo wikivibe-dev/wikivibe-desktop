@@ -345,6 +345,18 @@ final class Preferences: ObservableObject {
     }
 
     @Published var dashboardTab: DashboardTab = .account
+    @Published var informer: MenuBarInformer {
+        didSet { defaults.set(try? JSONEncoder().encode(informer), forKey: Keys.informer) }
+    }
+
+    func setWidgetShown(_ shown: Bool) {
+        if shown {
+            notchVisibility = informer.lastVisible == NotchVisibility.alwaysShow.rawValue ? .alwaysShow : .onHover
+        } else if notchVisibility != .hidden {
+            informer.lastVisible = notchVisibility.rawValue
+            notchVisibility = .hidden
+        }
+    }
     @Published var hoverStatistic: HoverStatistic {
         didSet { defaults.set(hoverStatistic.rawValue, forKey: Keys.hoverStatistic) }
     }
@@ -536,6 +548,7 @@ final class Preferences: ObservableObject {
     private enum Keys {
         static let accountWindowLayout = "accountWindowLayout"
         static let hoverStatistic = "widget.hoverStatistic"
+        static let informer = "menuBar.informer"
         /// The old off-list. Kept so a 1.9 install can invert it once.
         static let disconnected = "hiddenProviders"
         static let connected = "connectedProviders"
@@ -936,6 +949,8 @@ final class Preferences: ObservableObject {
         // Absent means never chosen, which is follow-the-Mac.
         self.language = defaults.string(forKey: L10n.languageDefaultsKey)
             .flatMap(AppLanguage.init(rawValue:)) ?? .system
+        self.informer = defaults.data(forKey: Keys.informer)
+            .flatMap { try? JSONDecoder().decode(MenuBarInformer.self, from: $0) } ?? MenuBarInformer()
         self.hoverStatistic = defaults.string(forKey: Keys.hoverStatistic)
             .flatMap(HoverStatistic.init(rawValue:)) ?? .spent
         self.accountWindowLayout = defaults.data(forKey: Keys.accountWindowLayout)

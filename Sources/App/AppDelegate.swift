@@ -15,7 +15,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let auth = WikiVibeAuthCoordinator()
     private let performance = WikiVibePerformanceStore()
     private let updater = Updater()
-    private let hoverRange = HoverRange()
+    private let monthRange = HoverRange()
+    private let weekRange = HoverRange()
 
     static func drawn(_ snapshots: [ProviderSnapshot], weekly: Bool, paced: Bool)
     -> [ProviderSnapshot] {
@@ -23,11 +24,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.setActivationPolicy(.regular)
         guard !Runtime.isUnderTest else { return }
 
         let preferences = Preferences()
         self.preferences = preferences
+        NSApp.setActivationPolicy(preferences.informer.openAtLaunch ? .regular : .accessory)
         let fleet = NotchFleet(scope: preferences.notchScope, edge: preferences.notchEdge)
         self.fleet = fleet
         fleet.onOpenSettings = { [weak self] in self?.toggleAccountWindow() }
@@ -52,12 +53,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 self?.openSettings()
             }
             .store(in: &cancellables)
-        preferences.$hoverStatistic.removeDuplicates()
+        preferences.$hoverStatistic.combineLatest(preferences.$informer, preferences.$notchVisibility)
             .receive(on: RunLoop.main)
-            .sink { [weak self] metric in
-                self?.auth.setHoverSpendingEnabled(metric.usesDashboard)
-                self?.updateLocalizedSurface()
-            }
+            .sink { [weak self] _ in self?.updateLocalizedSurface() }
             .store(in: &cancellables)
         updateLocalizedSurface()
         applyAppearance()
@@ -102,7 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // A stored session is picked up before the window can ask, so the
         // account row never briefly claims the user is signed out.
         Task { await auth.restore() }
-        openSettings()
+        if preferences.informer.openAtLaunch { openSettings() }
     }
 
     private func updateLocalizedSurface() {
@@ -111,10 +109,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             action: { [weak self] in self?.openSettings() }
         )]
         if let preferences {
-            hoverRange.update(preferences.hoverStatistic, auth: auth) { [weak self] in
+            let hover: HoverStatistic = preferences.notchVisibility == .hidden ? .hidden : preferences.hoverStatistic
+            let info = preferences.informer
+            auth.setHoverSpendingEnabled(hover.usesDashboard || info.needsSummary)
+            let redraw: () -> Void = { [weak self] in
                 guard let self else { return }
                 self.fleet?.setSnapshots([self.accountSnapshot])
+                self.installMenu()
             }
+            monthRange.update(hover == .month || info.metrics.contains(.month) ? .month : .hidden,
+                              auth: auth, onUpdate: redraw)
+            weekRange.update(hover == .forecast || info.metrics.contains(.forecast) ? .forecast : .hidden,
+                             auth: auth, onUpdate: redraw)
         }
         fleet?.setSnapshots([accountSnapshot])
         installMenu()
@@ -160,7 +166,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             plan: plan
         )
         if let wallet = auth.wallet, let metric = preferences?.hoverStatistic {
-            snapshot.hoverMetric = metric.row(wallet: wallet, spending: auth.spending, rangeCost: hoverRange.cost)
+            snapshot.hoverMetric = metric.row(wallet: wallet, spending: auth.spending,
+                                              rangeCost: metric == .month ? monthRange.cost : weekRange.cost)
         }
         return snapshot
     }
@@ -181,20 +188,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func installMenu() {
-        let item = statusItem ?? NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "w.circle", accessibilityDescription: "WikiVibe")
-        item.button?.toolTip = "WikiVibe"
+        guard let preferences else { return }
+        let info = preferences.informer
+        let model = info.model(in: performance.selectedIDs)
+        let speed = model.flatMap { performance.isStale($0) ? nil : performance.speedText(for: $0) }
+        let rows = info.readings(wallet: auth.wallet, spending: auth.spending, month: monthRange.cost,
+                                 week: weekRange.cost, speed: speed)
+        let item = statusItem ?? NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        let title = rows.map(\.value).joined(separator: " · ")
+        let summary = rows.map { "\($0.label): \($0.value)" }
+        if let button = item.button {
+            button.image = NSImage(systemSymbolName: "w.circle", accessibilityDescription: "WikiVibe")
+            button.imagePosition = rows.isEmpty ? .imageOnly : .imageLeading
+            button.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+            button.title = title
+            button.toolTip = (["WikiVibe"] + summary).joined(separator: "\n")
+            button.setAccessibilityLabel(button.toolTip)
+        }
         let menu = NSMenu()
-        let settings = NSMenuItem(title: "WikiVibe…", action: #selector(showAccount), keyEquivalent: ",")
-        settings.target = self
-        menu.addItem(settings)
-        let updates = NSMenuItem(title: L10n.t("Check for updates…"), action: #selector(checkForUpdates), keyEquivalent: "")
-        updates.target = self
-        menu.addItem(updates)
+        func add(_ title: String, _ action: Selector? = nil, key: String = "") {
+            let entry = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            entry.target = self
+            menu.addItem(entry)
+        }
+        if let wallet = auth.wallet, !info.metrics.contains(.balance) {
+            add(L10n.t("Balance") + ": " + wallet.regularText)
+        }
+        for line in summary { add(line) }
+        if menu.items.count > 0 { menu.addItem(.separator()) }
+        add("WikiVibe…", #selector(showAccount))
+        add(L10n.t("Statistics"), #selector(showStatistics))
+        add(preferences.notchVisibility == .hidden ? L10n.t("Show edge widget") : L10n.t("Hide edge widget"),
+            #selector(toggleWidget))
+        add(L10n.t("Refresh now"), #selector(refreshReadings))
+        add(L10n.t("Top up"), #selector(openTopUp))
         menu.addItem(.separator())
-        let quit = NSMenuItem(title: L10n.t("Quit WikiVibe"), action: #selector(quit), keyEquivalent: "q")
-        quit.target = self
-        menu.addItem(quit)
+        add(L10n.t("Menu bar") + "…", #selector(configureInformer), key: ",")
+        add(L10n.t("Check for updates…"), #selector(checkForUpdates))
+        menu.addItem(.separator())
+        add(L10n.t("Quit WikiVibe"), #selector(quit), key: "q")
         item.menu = menu
         statusItem = item
     }
@@ -249,7 +281,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    private func openTopUp() {
+    @objc private func configureInformer() {
+        openSettings()
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: .showInformerSettings, object: nil)
+        }
+    }
+
+    @objc private func toggleWidget() {
+        guard let preferences else { return }
+        preferences.setWidgetShown(preferences.notchVisibility == .hidden)
+    }
+
+    @objc private func showStatistics() {
+        preferences?.dashboardTab = .statistics
+        openSettings()
+    }
+
+    @objc private func refreshReadings() {
+        Task { await auth.loadWallet() }
+        Task { await performance.refresh(forceCatalog: true) }
+    }
+
+    @objc private func openTopUp() {
         guard !NSWorkspace.shared.open(WikiVibeAuthContract.topUp) else { return }
         let alert = NSAlert()
         alert.messageText = L10n.t("Could not open the system browser.")
@@ -276,6 +330,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
     }
 
-    @objc private func showAccount() { openSettings() }
+    @objc private func showAccount() {
+        preferences?.dashboardTab = .account
+        openSettings()
+    }
     @objc private func quit() { NSApp.terminate(nil) }
 }

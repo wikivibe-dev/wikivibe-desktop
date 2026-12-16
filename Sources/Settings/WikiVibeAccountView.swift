@@ -66,6 +66,7 @@ struct WikiVibeAccountView: View {
     @StateObject private var keys: WikiVibeKeysController
     @State private var browserOpenFailed = false
     @State private var isCustomizing = false
+    @State private var editingInformer = false
 
     @MainActor
     init(auth: WikiVibeAuthCoordinator, preferences: Preferences, performance: WikiVibePerformanceStore,
@@ -134,6 +135,13 @@ struct WikiVibeAccountView: View {
             }
         }
         .frame(minWidth: 420, minHeight: 240)
+        .onReceive(NotificationCenter.default.publisher(for: .showInformerSettings)) { _ in
+            isCustomizing = false
+            editingInformer = true
+        }
+        .sheet(isPresented: $editingInformer) {
+            InformerSettings(preferences: preferences, performance: performance)
+        }
         .buttonStyle(SettingsButtonStyle(dashboard: true))
         .tint(AccountControlPalette.accent)
         .task {
@@ -507,6 +515,12 @@ struct WikiVibeAccountView: View {
                     .accessibilityIdentifier("layout.reset")
                     Label(L10n.t("Widget and language"), systemImage: "slider.horizontal.3")
                         .font(.subheadline.bold())
+                    Button {
+                        isCustomizing = false
+                        editingInformer = true
+                    } label: {
+                        Label(L10n.t("Menu bar"), systemImage: "menubar.rectangle")
+                    }
                     widgetControls
                     if !layout.isVisible(.speed) {
                         DisclosureGroup(L10n.t("Model speed in hover card")) {
