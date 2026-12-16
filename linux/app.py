@@ -256,6 +256,7 @@ class Desktop(Gtk.Application):
         buttons = row()
         self.model_button = action(tr("Load models"), self.load_models)
         self.preview_button = action(tr("Preview setup"), lambda _: self.preview_agents(False))
+        self.preview_button.get_style_context().add_class("wv-primary")
         self.restore_button = action(tr("Preview restore"), lambda _: self.preview_agents(True))
         for button in (self.model_button, self.preview_button, self.restore_button):
             buttons.pack_start(button, False, False, 0)

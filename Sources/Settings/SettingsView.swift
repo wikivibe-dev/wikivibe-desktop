@@ -189,6 +189,7 @@ private struct SettingsSidebarRow: View {
     @State private var isPressed = false
     /// Bumped each time the row becomes selected, to play the icon's bounce once.
     @State private var bounce = 0
+    @FocusState private var rowFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let pill = RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -221,6 +222,11 @@ private struct SettingsSidebarRow: View {
                 }
             }
             .contentShape(Rectangle())
+            .focusable()
+            .focused($rowFocused)
+            .focusEffectDisabled()
+            .onKeyPress(.return) { activate(); return .handled }
+            .onKeyPress(.space) { activate(); return .handled }
             .simultaneousGesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { _ in if !isPressed { isPressed = true } }
@@ -256,13 +262,14 @@ private struct SettingsSidebarRow: View {
                 }
             }
         }
-        .scaleEffect(isPressed && !reduceMotion ? 0.97 : 1)
-        .animation(.spring(response: 0.22, dampingFraction: 0.6), value: isPressed)
+        .accountFocusRing(rowFocused, color: AccountControlPalette.darkLink)
+        .scaleEffect(SettingsMotion.scale(pressed: isPressed, reduced: reduceMotion, depth: 0.97))
+        .animation(SettingsMotion.feedback(reduceMotion), value: isPressed)
         .onHover { hovering in
-            withAnimation(.easeOut(duration: 0.14)) { isHovered = hovering }
+            withAnimation(SettingsMotion.feedback(reduceMotion)) { isHovered = hovering }
         }
-        .onChange(of: isSelected) { selected in
-            if selected { bounce += 1 }
+        .onChange(of: isSelected) { _, selected in
+            if selected && !reduceMotion { bounce += 1 }
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
@@ -275,7 +282,7 @@ private struct SettingsSidebarRow: View {
     /// control in either state.
     private func activate() {
         if let disclosure, isSelected {
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+            withAnimation(SettingsMotion.change(reduceMotion)) {
                 disclosure.wrappedValue.toggle()
             }
         }
@@ -286,8 +293,8 @@ private struct SettingsSidebarRow: View {
     private var icon: some View {
         if let logo = section.logo {
             ProviderGlyphView(glyph: logo, size: 14)
-                .keyframeAnimator(initialValue: 1.0, trigger: bounce) { content, scale in
-                    content.scaleEffect(scale)
+                .keyframeAnimator(initialValue: 1.0, trigger: bounce) { [reduceMotion] content, scale in
+                    content.scaleEffect(reduceMotion ? 1 : scale)
                 } keyframes: { _ in
                     SpringKeyframe(1.18, duration: 0.14)
                     SpringKeyframe(1.0, duration: 0.3, spring: .bouncy)
@@ -303,12 +310,13 @@ private struct SettingsSidebarRow: View {
 /// The arrow that folds Accounts' providers away: brighter under the pointer,
 /// a soft disc behind it, and a springy turn.
 private struct DisclosureChevron: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var isExpanded: Bool
     @State private var isHovered = false
 
     var body: some View {
         Button {
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) { isExpanded.toggle() }
+            withAnimation(SettingsMotion.change(reduceMotion)) { isExpanded.toggle() }
         } label: {
             Image(systemName: "chevron.right")
                 .font(.system(size: 10, weight: .bold))
@@ -320,17 +328,18 @@ private struct DisclosureChevron: View {
         }
         .buttonStyle(SettingsPressStyle())
         .onHover { hovering in
-            withAnimation(.easeOut(duration: 0.12)) { isHovered = hovering }
+            withAnimation(SettingsMotion.feedback(reduceMotion)) { isHovered = hovering }
         }
     }
 }
 
 /// A press that dips and springs back, for the sidebar's plain buttons.
 private struct SettingsPressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.94 : 1)
-            .animation(.spring(response: 0.22, dampingFraction: 0.6), value: configuration.isPressed)
+            .scaleEffect(SettingsMotion.scale(pressed: configuration.isPressed, reduced: reduceMotion, depth: 0.94))
+            .animation(SettingsMotion.feedback(reduceMotion), value: configuration.isPressed)
     }
 }
 
@@ -338,6 +347,7 @@ private struct SettingsPressStyle: ButtonStyle {
 /// with the same hover pill, and a red that only shows once the pointer is on
 /// it — the one row here that does something irreversible.
 private struct SettingsQuitRow: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let quit: () -> Void
     @State private var isHovered = false
 
@@ -364,7 +374,7 @@ private struct SettingsQuitRow: View {
         }
         .buttonStyle(SettingsPressStyle())
         .onHover { hovering in
-            withAnimation(.easeOut(duration: 0.14)) { isHovered = hovering }
+            withAnimation(SettingsMotion.feedback(reduceMotion)) { isHovered = hovering }
         }
     }
 }
@@ -480,12 +490,12 @@ struct SettingsView: View {
             ZStack {
                 pane(for: selection)
                     .id(selection)
-                    .transition(reduceMotion ? .opacity : .blurFade)
+                    .transition(reduceMotion ? .identity : .blurFade)
                     // A fixed subject per window, not a document — nothing here
                     // is titled the way a sidebar of documents would be.
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .animation(.easeOut(duration: reduceMotion ? 0.12 : 0.24), value: selection)
+            .animation(SettingsMotion.change(reduceMotion), value: selection)
             .clipped()
         }
         // Rebuild the whole pane when the language changes.
@@ -634,7 +644,7 @@ struct SettingsView: View {
                             .transition(.opacity.combined(with: .scale(scale: 0.9)))
                     }
                 }
-                .animation(.easeOut(duration: 0.2), value: updater.outcome)
+                .animation(SettingsMotion.change(reduceMotion), value: updater.outcome)
                 .padding(.horizontal, 10)
             }
             .padding(.horizontal, 10)
@@ -657,7 +667,7 @@ struct SettingsView: View {
     /// The pill slides on a spring; the pane itself crossfades on its own.
     private func selectSection(_ section: SettingsSection) {
         guard section != selection else { return }
-        withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) { selection = section }
+        withAnimation(NotchMotion.respectingReduceMotion(.spring(response: 0.34, dampingFraction: 0.82), reduceMotion)) { selection = section }
         // A pane opens the way the window does: nothing being typed in.
         if let window = NSApp.keyWindow { SettingsWindowController.startUnfocused(window) }
     }
@@ -794,8 +804,8 @@ struct SettingsView: View {
         .formStyle(.grouped)
         // A row switched off jumps from one group to the other. Scoped to that
         // one value so nothing else on the page inherits an animation.
-        .animation(.snappy(duration: 0.25), value: preferences.connectedProviders)
-        .animation(.snappy(duration: 0.25), value: preferences.disabledModels)
+        .animation(SettingsMotion.change(reduceMotion), value: preferences.connectedProviders)
+        .animation(SettingsMotion.change(reduceMotion), value: preferences.disabledModels)
     }
 
     // One pane, because they are one question: what Codenotch looks like and
@@ -981,13 +991,13 @@ struct SettingsView: View {
                     Spacer()
                     Button {
                         resetPosition()
-                        withAnimation(.easeInOut(duration: 0.15)) {
+                        withAnimation(SettingsMotion.feedback(reduceMotion)) {
                             didRecentre = true
                         }
                         Task { @MainActor in
                             try? await Task.sleep(nanoseconds: 1_200_000_000)
                             guard !Task.isCancelled else { return }
-                            withAnimation(.easeInOut(duration: 0.15)) {
+                            withAnimation(SettingsMotion.feedback(reduceMotion)) {
                                 didRecentre = false
                             }
                         }
@@ -1624,6 +1634,7 @@ final class DragState {
 /// A compact macOS-style colour choice. The outer ring makes pale colours and
 /// the selected state visible against either appearance.
 private struct AccentColorSwatch: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let choice: AccentColorChoice
     let isSelected: Bool
     let select: () -> Void
@@ -1639,7 +1650,7 @@ private struct AccentColorSwatch: View {
                     .frame(width: 16, height: 16)
                     // Grows a little under the pointer, so the one about to be
                     // chosen is clear before the click.
-                    .scaleEffect(isHovered && !isSelected ? 1.15 : 1)
+                    .scaleEffect(isHovered && !isSelected && !reduceMotion ? 1.15 : 1)
                     .overlay {
                         Circle().strokeBorder(.primary.opacity(reduceTransparency ? 0.35 : 0.18), lineWidth: 1)
                     }
@@ -1658,7 +1669,7 @@ private struct AccentColorSwatch: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering in
-            withAnimation(.easeOut(duration: 0.12)) { isHovered = hovering }
+            withAnimation(SettingsMotion.feedback(reduceMotion)) { isHovered = hovering }
         }
         .help(choice.title)
         .accessibilityLabel(choice.title)
@@ -1718,6 +1729,7 @@ private struct SoundRow: View {
 }
 
 private struct AccountRow: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let provider: ProviderSummary
     @ObservedObject var preferences: Preferences
     let signOut: (String) -> Void
@@ -1967,7 +1979,7 @@ private struct AccountRow: View {
             // out of the way is what says where the ring will land.
             guard isOrderable, entered, let moved = drag.id, moved != provider.id
             else { return }
-            withAnimation(.snappy(duration: 0.22)) { _ = takePlaceOf(moved) }
+            withAnimation(NotchMotion.respectingReduceMotion(.snappy(duration: 0.22), reduceMotion)) { _ = takePlaceOf(moved) }
         }
     }
 

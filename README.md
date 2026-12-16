@@ -29,6 +29,8 @@ WikiVibe — приложение для macOS с виджетом у края �
 
 ### Настройка окна аккаунта
 
+В меню выбора обводка показывает фокус клавиатуры, галочка отмечает сохранённое значение. Стрелки вверх и вниз перемещают фокус, Esc закрывает меню без изменения выбора. При включённой настройке macOS «Уменьшение движения» кнопки реагируют на нажатие без уменьшения размера.
+
 В «Настроить окно → При наведении» выберите расходы за сегодня или с начала месяца, число запросов или токенов за сегодня, прогноз остатка в днях или «Скрыть показатель». Рядом со скоростью моделей появится только выбранный показатель и только при наличии данных. Если окно закрыто, виджет продолжает обновлять нужную сводку.
 
 «Статистика» открывает отчёт за сегодня, 7 или 30 дней либо выбранные даты. Даты выбираются по календарю Mac, границы расчёта определяет сервер. Здесь доступны расходы по дням, моделям и ключам, запросы, токены и средняя стоимость запроса. Прогноз всегда использует обычный баланс и семь предыдущих полных дней, независимо от периода отчёта. Если расходов за эти дни нет, прогноз не рассчитывается.
@@ -206,6 +208,8 @@ Balance shows actual account spending today (server day) and all time. Spending 
 
 ### Customize the account window
 
+In selection menus, the outline marks keyboard focus and the checkmark marks the current value. Move with the up and down arrows or press Esc to dismiss without changing the selection. With Reduce Motion enabled in macOS, buttons respond to a press without shrinking.
+
 Choose one hover metric or hide it in Customize window. The widget continues refreshing the selected summary when the window is closed. Statistics opens spending by day, model and key, requests and tokens for today, 7 days, 30 days or custom dates. The estimate uses the regular balance and seven previous full days regardless of the period.
 
 Hide cards with the eye icon and restore or reorder them in Customize window on either tab. Adaptive and horizontal layouts fit one to five columns according to width and visible cards. Vertical layout keeps one column. Changes save automatically.
@@ -379,6 +383,8 @@ WikiVibe 是一款 macOS 应用，提供屏幕边缘小组件和菜单栏入口�
 余额卡片显示整个账号今日（按服务器日期）和累计实际支出。窗口打开时最多每分钟刷新一次。破折号表示暂无数据。“打开网站”跳转到 `api.wikivibe.dev`，可能需要单独登录。
 
 ### 自定义账号窗口
+
+在下拉菜单中，轮廓线表示键盘焦点，勾号标出当前选项。使用上下方向键移动焦点，按 Esc 可关闭菜单而不更改选项。在 macOS 中开启“减弱动态效果”后，按下按钮仍有反馈，但按钮不再缩小。
 
 在“自定义窗口”里选择一个悬停指标或将其隐藏。关闭窗口后，小组件仍会刷新所选摘要。打开“统计”即可查看今日、7 天、30 天或自定义日期内按日、模型和密钥统计的费用、请求和令牌数。预计可用天数始终按普通余额和过去七个完整日的平均支出估算。
 

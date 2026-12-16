@@ -95,6 +95,25 @@ with tempfile.TemporaryDirectory() as home:
 
     for theme in ('Gray', 'Black', 'White'):
         dashboard.theme.set_active_id(theme)
+        # The primary role is explicit: never promote sign-out or restore by position.
+        assert dashboard.run.get_style_context().has_class('wv-primary')
+        assert desktop.preview_button.get_style_context().has_class('wv-primary')
+        assert not desktop.restore_button.get_style_context().has_class('wv-primary')
+        assert not desktop.auth_button.get_style_context().has_class('wv-primary')
+        context_style = dashboard.run.get_style_context()
+        for role, against, minimum in [('wv_on_brand', 'wv_brand', 4.5),
+                                       ('wv_on_brand', 'wv_brand_hover', 4.5),
+                                       ('wv_link', None, 3.0)]:
+            found, color = context_style.lookup_color(role)
+            assert found, role
+            if against:
+                found, fill = context_style.lookup_color(against)
+                assert found, against
+            else:
+                background = desktop.window.get_style_context()
+                fill = background.get_property('background-color', background.get_state())
+            dark, light = sorted((luminance(color), luminance(fill)))
+            assert (light + .05) / (dark + .05) >= minimum, (theme, role)
         for text, surface in [(desktop.balance, desktop.window), (desktop.edge_value, desktop.edge_button),
                               (dashboard.run.get_child(), dashboard.run), (dashboard.fields[0], dashboard.fields[0])]:
             fg = text.get_style_context()

@@ -2,7 +2,27 @@ import SwiftUI
 
 /// Account-window-only colors. No environment defaults leak into the widget.
 enum AccountControlPalette {
-    static let accent = Color(red: 0.15, green: 0.39, blue: 0.98)
+    // WikiVibe Design's action fill is not a foreground color on dark surfaces.
+    static let accent = Color(hex: 0x2948EA)
+    static let accentHover = Color(hex: 0x203BC9)
+    static let darkLink = Color(hex: 0x9DAFFF)
+    static let lightLink = Color(hex: 0x2848DC)
+
+    static func link(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? darkLink : lightLink
+    }
+
+    // These are text and symbol inks, not the colors of the chart series.
+    enum Status { case success, warning, failure }
+
+    static func ink(_ status: Status, _ scheme: ColorScheme) -> Color {
+        switch status {
+        case .success: return Color(hex: scheme == .dark ? 0x90DBB0 : 0x11693A)
+        case .warning: return Color(hex: scheme == .dark ? 0xFFCF82 : 0x824700)
+        case .failure: return Color(hex: scheme == .dark ? 0xFFABA6 : 0xAF1B2B)
+        }
+    }
+
     static func panel(_ scheme: ColorScheme) -> Color {
         switch Palette.currentTheme {
         case .black: return scheme == .dark ? Color(red: 0.045, green: 0.065, blue: 0.10) : Color(nsColor: .controlBackgroundColor)
@@ -19,8 +39,24 @@ enum AccountControlPalette {
     }
 }
 
+extension View {
+    func accountLink(_ scheme: ColorScheme) -> some View {
+        buttonStyle(.plain).foregroundStyle(AccountControlPalette.link(scheme))
+    }
+
+    // Only controls that opt out of the system focus effect draw this inset ring.
+    func accountFocusRing(_ focused: Bool, color: Color, radius: CGFloat = 8) -> some View {
+        overlay {
+            if focused {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(color, lineWidth: 2)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+}
+
 struct AetherCheckboxStyle: ToggleStyle {
-    @Environment(\.isEnabled) private var isEnabled
     @Environment(\.colorScheme) private var colorScheme
 
     func makeBody(configuration: Configuration) -> some View {
@@ -32,7 +68,7 @@ struct AetherCheckboxStyle: ToggleStyle {
                     RoundedRectangle(cornerRadius: 4, style: .continuous)
                         .fill(configuration.isOn ? AccountControlPalette.accent : AccountControlPalette.surface(colorScheme))
                     RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.18), lineWidth: 1)
+                        .strokeBorder(configuration.isOn ? Color.clear : Color.primary.opacity(0.55), lineWidth: 1)
                     if configuration.isOn {
                         Image(systemName: "checkmark")
                             .font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
@@ -44,15 +80,15 @@ struct AetherCheckboxStyle: ToggleStyle {
             }
             .padding(.horizontal, 10).padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(configuration.isOn ? AccountControlPalette.accent.opacity(0.12) : AccountControlPalette.surface(colorScheme),
+            .background(configuration.isOn ? AccountControlPalette.link(colorScheme).opacity(0.12) : AccountControlPalette.surface(colorScheme),
                         in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(configuration.isOn ? AccountControlPalette.accent.opacity(0.40) : Color.primary.opacity(0.10), lineWidth: 1)
+                    .strokeBorder(configuration.isOn ? AccountControlPalette.link(colorScheme).opacity(0.60) : Color.primary.opacity(0.10), lineWidth: 1)
             }
-            .opacity(isEnabled ? 1 : 0.4)
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(configuration.isOn ? .isSelected : [])
     }
 }
 
@@ -91,20 +127,15 @@ struct AetherSelectionMenu<Value: Hashable>: View {
                 Text(title(selection)).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 8)
                 Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                    .font(.caption.weight(.semibold)).foregroundStyle(accent)
+                    .font(.caption.weight(.semibold)).foregroundStyle(AccountControlPalette.link(colorScheme))
             }
             .frame(maxWidth: .infinity, minHeight: 18, alignment: .leading)
             .aetherControlSurface(accent: accent)
-            .overlay {
-                if triggerFocused {
-                    RoundedRectangle(cornerRadius: 8).strokeBorder(accent, lineWidth: 2)
-                }
-            }
+            .accountFocusRing(triggerFocused && isEnabled, color: AccountControlPalette.link(colorScheme))
         }
         .buttonStyle(.plain)
         .focused($triggerFocused)
         .focusEffectDisabled()
-        .opacity(isEnabled ? 1 : 0.4)
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { triggerWidth = $0 }
         .accessibilityLabel(label)
         .accessibilityValue(title(selection))
@@ -130,12 +161,13 @@ struct AetherSelectionMenu<Value: Hashable>: View {
                                 }
                                 .padding(.horizontal, 10).padding(.vertical, 8)
                                 .contentShape(RoundedRectangle(cornerRadius: 6))
-                                .background(selection == option || focusedOption == index ? accent.opacity(0.18) : Color.clear,
+                                .background(selection == option ? accent.opacity(0.18) : Color.clear,
                                             in: RoundedRectangle(cornerRadius: 6))
+                                .accountFocusRing(focusedOption == index && enabled(option),
+                                                  color: AccountControlPalette.link(colorScheme), radius: 6)
                             }
                             .buttonStyle(.plain)
                             .disabled(!enabled(option))
-                            .opacity(enabled(option) ? 1 : 0.4)
                             .focused($focusedOption, equals: index)
                             .focusEffectDisabled()
                             .accessibilityAddTraits(selection == option ? .isSelected : [])
