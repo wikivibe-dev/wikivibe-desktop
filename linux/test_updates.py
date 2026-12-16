@@ -1,4 +1,5 @@
 import hashlib
+import os
 import subprocess
 import io
 import json
@@ -85,6 +86,7 @@ class UpgradeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             image = Path(folder) / 'My WikiVibe'
             image.write_bytes(b'original')
+            image.chmod(0o700)
             for body in (b'changed', b'short', b'package!'):
                 with self.offer('.AppImage', body), self.assertRaises(ValueError):
                     updates._upgrade('0.1.0-preview.5', '0.1.0-preview.6', image)
@@ -92,8 +94,36 @@ class UpgradeTests(unittest.TestCase):
             with self.offer('.AppImage'):
                 launcher = updates._upgrade('0.1.0-preview.5', '0.1.0-preview.6', image)
             self.assertEqual(Path(launcher).read_bytes(), b'package')
-            self.assertTrue(image.stat().st_mode & 0o100)
+            self.assertEqual(image.stat().st_mode & 0o777, 0o700)
             self.assertEqual(list(Path(folder).iterdir()), [image])
+
+    def test_appimage_changed_during_download_is_not_overwritten_or_recreated(self):
+        for action in ('replace', 'rewrite', 'remove', 'symlink'):
+            with self.subTest(action=action), tempfile.TemporaryDirectory() as folder:
+                image = Path(folder) / 'WikiVibe.AppImage'
+                image.write_bytes(b'old')
+                other = Path(folder) / 'other'
+                other.write_bytes(b'manual install')
+
+                def download(version, package):
+                    package.write_bytes(b'new')
+                    if action == 'replace':
+                        other.replace(image)
+                    elif action == 'rewrite':
+                        image.write_bytes(b'manual install')
+                    else:
+                        image.unlink()
+                        if action == 'symlink':
+                            image.symlink_to(other)
+
+                with patch('updates._download', side_effect=download), self.assertRaises(updates._ImageChanged):
+                    updates._upgrade('0.1.0-preview.5', '0.1.0-preview.6', image)
+                if action == 'remove':
+                    self.assertFalse(image.exists())
+                else:
+                    self.assertEqual(image.read_bytes(), b'manual install')
+                    self.assertEqual(image.is_symlink(), action == 'symlink')
+                self.assertFalse(any(path.is_dir() for path in Path(folder).iterdir()))
 
     @patch('updates.subprocess.run')
     @patch('updates.subprocess.check_output')
@@ -146,6 +176,31 @@ class UpdateNotificationTests(unittest.TestCase):
         self.desktop.send_notification.assert_called_once()
         self.link.set_uri.assert_called_with(
             "https://github.com/wikivibe-dev/wikivibe-desktop/releases/tag/linux-v0.1.0")
+
+    def test_changed_appimage_after_launch_refuses_update_without_quitting(self):
+        with tempfile.TemporaryDirectory() as folder:
+            image = Path(folder) / 'WikiVibe.AppImage'
+            image.write_bytes(b'old')
+            self.desktop.busy = self.desktop.confirmation_open = False
+            self.desktop.start.side_effect = lambda work, message, done: done(work())
+            self.fetch.return_value = response([{"tag_name": "linux-v0.1.0-preview.6"}])
+            with patch.dict(os.environ, APPDIR=str(Path(updates.__file__).resolve().parent), APPIMAGE=str(image)):
+                updates.install(self.desktop, Mock())
+                self.finish_check()
+            upgrade = self.gi.Gtk.Button.return_value
+            upgrade.show.assert_called_once()
+            self.desktop.start.assert_not_called()
+            newer = image.with_name('newer')
+            newer.write_bytes(b'manual install')
+            newer.replace(image)
+            _, clicked = upgrade.connect.call_args.args
+            clicked(upgrade)
+            self.desktop.quit.assert_not_called()
+            self.fetch.assert_called_once()
+            self.desktop.status.set_text.assert_called_with(
+                updates.tr("The AppImage moved or changed. Reopen WikiVibe from the current file."))
+            self.assertEqual(image.read_bytes(), b'manual install')
+            upgrade.set_sensitive.assert_called_with(True)
 
     def test_isolated_home_skips_automatic_checks_but_manual_retry_works(self):
         self.desktop.home = Path.home() / "smoke"
