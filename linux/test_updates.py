@@ -1,3 +1,5 @@
+import hashlib
+import subprocess
 import io
 import json
 import tempfile
@@ -69,6 +71,44 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             updates.latest_linux_release()
 
+
+class UpgradeTests(unittest.TestCase):
+    def offer(self, suffix, body=b'package'):
+        data = io.BytesIO(body)
+        data.geturl = lambda: 'https://release-assets.githubusercontent.com/fixture'
+        asset = dict(name='wikivibe-linux_0.1.0.preview.6_amd64' + suffix,
+                     size=7, digest='sha256:' + hashlib.sha256(b'package').hexdigest())
+        release = dict(tag_name='linux-v0.1.0-preview.6', assets=[asset])
+        return patch('updates.urllib.request.urlopen', side_effect=[response(release), data])
+
+    def test_appimage_rejects_corruption_and_replaces_only_verified_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            image = Path(folder) / 'My WikiVibe'
+            image.write_bytes(b'original')
+            for body in (b'changed', b'short', b'package!'):
+                with self.offer('.AppImage', body), self.assertRaises(ValueError):
+                    updates._upgrade('0.1.0-preview.5', '0.1.0-preview.6', image)
+                self.assertEqual(image.read_bytes(), b'original')
+            with self.offer('.AppImage'):
+                launcher = updates._upgrade('0.1.0-preview.5', '0.1.0-preview.6', image)
+            self.assertEqual(Path(launcher).read_bytes(), b'package')
+            self.assertTrue(image.stat().st_mode & 0o100)
+            self.assertEqual(list(Path(folder).iterdir()), [image])
+
+    @patch('updates.subprocess.run')
+    @patch('updates.subprocess.check_output')
+    def test_deb_checks_identity_before_authorization_and_cleans_up_on_cancel(self, metadata, run):
+        metadata.return_value = 'foreign-package'
+        with self.offer('.deb'), self.assertRaises(ValueError):
+            updates._upgrade('0.1.0-preview.5', '0.1.0-preview.6', None)
+        run.assert_not_called()
+        metadata.side_effect = ['wikivibe-linux', '0.1.0~preview.6', 'amd64']
+        run.side_effect = subprocess.CalledProcessError(126, 'pkexec')
+        with self.offer('.deb'), self.assertRaises(subprocess.CalledProcessError):
+            updates._upgrade('0.1.0-preview.5', '0.1.0-preview.6', None)
+        command, = run.call_args.args
+        self.assertEqual(command[:3], ['/usr/bin/pkexec', '/usr/bin/apt-get', 'install'])
+        self.assertFalse(command[-1].exists())
 
 class UpdateNotificationTests(unittest.TestCase):
     def setUp(self):

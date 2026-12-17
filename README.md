@@ -2,6 +2,8 @@
 
 [WikiVibe для Linux — .deb и AppImage, X11 и Wayland](linux/README.md)
 
+С Linux Preview 5 для установки новой версии выберите «Обновления» → «Обновить и перезапустить».
+
 [Русский](#русский) · [English](#english) · [简体中文](#简体中文)
 
 ## Русский
@@ -189,6 +191,8 @@ WikiVibe is a macOS app with a screen-edge widget and a menu-bar entry.
 
 [Linux installation and upgrades (.deb and AppImage, X11 and Wayland)](linux/README.md)
 
+Starting with Linux Preview 5, choose Updates → Update and restart to install a newer release.
+
 **Account sign-in and the balance are implemented.** The app signs in to a WikiVibe account through the system browser (Authorization Code + PKCE S256) and keeps the session in the macOS keychain. The balance is read from the server — regular, bonus and on hold — and refreshes on its own. The app does not invent amounts, treat missing data as zero or claim that opening a website signs you in.
 
 ### What works
@@ -360,6 +364,8 @@ The WikiVibe icon came from a 256×256 local reference image. Larger app-icon si
 ## 简体中文
 
 [Linux 安装和更新（.deb 和 AppImage，X11 和 Wayland）](linux/README.md)
+
+从 Linux Preview 5 开始，选择“更新”→“更新并重启”即可安装新版本。
 
 “统计”标签页可见时每 60 秒自动刷新。切换标签页或隐藏窗口会暂停报告刷新。
 

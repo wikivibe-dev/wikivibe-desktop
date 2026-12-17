@@ -1,7 +1,11 @@
-"""Notify about public WikiVibe Linux releases. Never download or run an installer."""
+"""Check public Linux releases and install a verified package on user request."""
 
+import hashlib
 import json
+import os
 import re
+import subprocess
+import tempfile
 import threading
 import urllib.request
 from http.client import HTTPException
@@ -71,6 +75,68 @@ def latest_linux_release():
     raise ValueError("Incomplete release list")
 
 
+def _download(version, package):
+    # GitHub normalizes '~' to '.' in published asset names. Use its API digest,
+    # not a checksum file fetched from the same download redirect.
+    tag = 'linux-v' + version
+    name = f'wikivibe-linux_{version.replace("-", ".")}_amd64{package.suffix}'
+    with urllib.request.urlopen(f'{_API}/tags/{tag}', timeout=15) as response:
+        data = response.read(_MAX_BYTES + 1)
+    if len(data) > _MAX_BYTES:
+        raise ValueError('Oversized release')
+    release = json.loads(data)
+    if not isinstance(release, dict) or release.get('tag_name') != tag or release.get('draft'):
+        raise ValueError('Unexpected release')
+    asset, = (a for a in release['assets'] if isinstance(a, dict) and a.get('name') == name)
+    size = asset['size']
+    if type(size) is not int or not 0 < size <= 256 * 1024 * 1024:
+        raise ValueError('Invalid package size')
+    digest = hashlib.sha256()
+    url = f'https://github.com/{_REPO}/releases/download/{tag}/{name}'
+    with urllib.request.urlopen(url, timeout=30) as source, package.open('xb') as target:
+        if not source.geturl().startswith('https://'):
+            raise ValueError('Insecure download')
+        while chunk := source.read(256 * 1024):
+            size -= len(chunk)
+            if size < 0:
+                raise ValueError('Oversized package')
+            digest.update(chunk)
+            target.write(chunk)
+        if size or asset['digest'] != 'sha256:' + digest.hexdigest():
+            raise ValueError('Invalid package digest')
+        target.flush()
+        os.fsync(target.fileno())
+
+
+def _upgrade(current, version, image):
+    if version_key(version) <= version_key(current):
+        raise ValueError('Not an upgrade')
+    # Stage beside the running AppImage so replacement is a single rename.
+    with tempfile.TemporaryDirectory(dir=image.parent if image else '/tmp') as directory:
+        package = Path(directory) / ('update.AppImage' if image else 'update.deb')
+        _download(version, package)
+        if image:
+            package.chmod(0o755)
+            os.replace(package, image)
+            return str(image)
+        expected = ('wikivibe-linux', version.replace('-', '~'), 'amd64')
+        for field, value in zip(('Package', 'Version', 'Architecture'), expected):
+            actual = subprocess.check_output(['/usr/bin/dpkg-deb', '-f', package, field], text=True)
+            if actual.strip() != value:
+                raise ValueError('Unexpected package metadata')
+        subprocess.run(['/usr/bin/pkexec', '/usr/bin/apt-get', 'install', '--no-remove', '-y', package],
+                       check=True)
+        return '/usr/bin/wikivibe-linux'
+
+
+def _appimage():
+    appdir = os.environ.get('APPDIR')
+    image = os.environ.get('APPIMAGE')
+    if appdir and image and Path(__file__).resolve().is_relative_to(Path(appdir).resolve()):
+        return Path(image).resolve() if Path(image).is_file() else None
+    return None
+
+
 def install(desktop, header):
     """Attach an independent update check to the GTK 3 account window."""
     from gi.repository import Gio, GLib, Gtk
@@ -98,8 +164,45 @@ def install(desktop, header):
     box.add(link)
     button = Gtk.Button.new_with_label(tr("Check for updates"))
     box.add(button)
+    upgrade = Gtk.Button(label=tr("Update and restart"))
+    upgrade.set_no_show_all(True)
+    upgrade.get_style_context().add_class("suggested-action")
+    box.add(upgrade)
+    image = _appimage()
+    supported = image is not None or Path(__file__).resolve().parent == Path('/usr/lib/wikivibe-linux')
     box.show_all()
     last_update = None
+
+    def apply(_):
+        if desktop.busy or desktop.confirmation_open:
+            status.set_text(tr("Wait for the current operation to finish."))
+            return
+        version = last_update
+        button.set_sensitive(False)
+        upgrade.set_sensitive(False)
+        message = tr("Downloading and installing WikiVibe {version}...", version=version)
+        status.set_text(message)
+
+        def work():
+            try:
+                return _upgrade(current, version, image)
+            except (OSError, HTTPException, ValueError, KeyError, TypeError, RecursionError, subprocess.SubprocessError):
+                return None
+
+        def completed(launcher):
+            if launcher:
+                desktop.restart = launcher
+                desktop.quit()
+                return
+            button.set_sensitive(True)
+            upgrade.set_sensitive(True)
+            error = tr("Update cancelled or failed. Retry or install from GitHub.")
+            status.set_text(error)
+            desktop.status.set_text(error)
+
+        desktop.start(work, message, completed)
+
+    upgrade.connect('clicked', apply)
 
     def finished(latest, failed, automatic):
         nonlocal last_update
@@ -110,12 +213,15 @@ def install(desktop, header):
         if latest is None or version_key(latest) <= version_key(current):
             status.set_text(tr("No Linux releases found.") if latest is None else tr("WikiVibe is up to date."))
             link.hide()
+            upgrade.hide()
             menu.get_style_context().remove_class("suggested-action")
             return
         message = tr("WikiVibe {version} is available for Linux.", version=latest)
         status.set_text(message)
         link.set_uri(_TAG + latest)
         link.show()
+        if supported:
+            upgrade.show()
         menu.get_style_context().add_class("suggested-action")
         if automatic and latest != last_update:
             notification = Gio.Notification.new("WikiVibe")
@@ -135,6 +241,7 @@ def install(desktop, header):
         # Do not compete with session restore for Desktop.start's account busy flag.
         if button.get_sensitive():
             button.set_sensitive(False)
+            upgrade.hide()
             status.set_text(tr("Checking for updates..."))
             threading.Thread(target=worker, args=(automatic,), daemon=True).start()
         return GLib.SOURCE_CONTINUE

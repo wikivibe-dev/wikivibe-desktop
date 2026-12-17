@@ -1,5 +1,6 @@
 """GTK 3 window and edge widget for X11 desktops."""
 
+import os
 import sys
 import threading
 from pathlib import Path
@@ -64,6 +65,7 @@ class Desktop(Gtk.Application):
         self.account = AccountSession(self.api, store or SecretStore())
         self.home = home or Path.home()
         self.busy = False
+        self.restart = None
         self.cancel = None
         self.window = None
         self.keys = []
@@ -536,4 +538,12 @@ class Desktop(Gtk.Application):
 
 
 if __name__ == "__main__":
-    sys.exit(Desktop().run(sys.argv))
+    desktop = Desktop()
+    result = desktop.run(sys.argv)
+    # Release the single-instance D-Bus name before starting the new build.
+    if desktop.restart:
+        args = [desktop.restart]
+        if os.environ.get('APPIMAGE') and not os.path.ismount(os.environ.get('APPDIR', '')):
+            args.append('--appimage-extract-and-run')
+        os.execv(desktop.restart, args)
+    sys.exit(result)
