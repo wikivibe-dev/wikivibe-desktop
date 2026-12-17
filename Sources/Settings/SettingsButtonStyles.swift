@@ -1,5 +1,42 @@
 import SwiftUI
 
+/// The settings window shares timings with WikiVibe Design. The notch keeps its
+/// independent spring vocabulary; both honor the same system motion switch.
+enum SettingsMotion {
+    static func feedback(_ reduced: Bool) -> Animation? {
+        NotchMotion.respectingReduceMotion(.timingCurve(0.4, 0, 0.2, 1, duration: 0.15), reduced)
+    }
+
+    static func change(_ reduced: Bool) -> Animation? {
+        NotchMotion.respectingReduceMotion(.timingCurve(0.4, 0, 0.2, 1, duration: 0.25), reduced)
+    }
+
+    static func scale(pressed: Bool, reduced: Bool, depth: CGFloat) -> CGFloat {
+        pressed && !reduced ? depth : 1
+    }
+}
+
+private struct SettingsButtonFeedback: ViewModifier {
+    let pressed: Bool
+    let depth: CGFloat
+    @Binding var hovered: Bool
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(SettingsMotion.scale(pressed: pressed && isEnabled, reduced: reduceMotion, depth: depth))
+            .opacity(isEnabled ? 1 : 0.4)
+            .onHover { inside in
+                withAnimation(SettingsMotion.feedback(reduceMotion)) { hovered = inside && isEnabled }
+            }
+            .onChange(of: isEnabled) { _, enabled in
+                if !enabled { hovered = false }
+            }
+            .animation(SettingsMotion.feedback(reduceMotion), value: pressed)
+    }
+}
+
 /// Buttons in Settings, drawn to match the panel rather than as stock macOS
 /// push buttons, and every one of them answering the pointer: brighter on
 /// hover, a touch smaller and darker while pressed, dimmed when it can't be
@@ -9,7 +46,7 @@ struct SettingsButtonStyle: ButtonStyle {
     enum Kind {
         /// A soft dark pill.
         case standard
-        /// White with dark text: the one action a pane leads with.
+        /// The one action a pane leads with: blue in the dashboard, white in Settings.
         case prominent
     }
 
@@ -30,7 +67,6 @@ private struct SettingsButtonBody: View {
     let dashboard: Bool
 
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.isEnabled) private var isEnabled
     @State private var isHovered = false
 
     private static let destructiveRed = Color(red: 1, green: 0.42, blue: 0.4)
@@ -45,7 +81,9 @@ private struct SettingsButtonBody: View {
             }
             return .white.opacity(pressed ? 0.20 : isHovered ? 0.14 : 0.08)
         case .prominent:
-            if dashboard { return AccountControlPalette.accent.opacity(pressed ? 0.72 : isHovered ? 0.90 : 1) }
+            if dashboard {
+                return pressed || isHovered ? AccountControlPalette.accentHover : AccountControlPalette.accent
+            }
             return .white.opacity(pressed ? 0.72 : isHovered ? 0.86 : 0.96)
         }
     }
@@ -75,12 +113,7 @@ private struct SettingsButtonBody: View {
                 }
             }
             .contentShape(shape)
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .opacity(isEnabled ? 1 : 0.4)
-            .onHover { hovering in
-                withAnimation(.easeOut(duration: 0.12)) { isHovered = hovering && isEnabled }
-            }
-            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+            .modifier(SettingsButtonFeedback(pressed: configuration.isPressed, depth: 0.97, hovered: $isHovered))
     }
 }
 
@@ -94,7 +127,6 @@ struct SettingsIconButtonStyle: ButtonStyle {
 
 private struct SettingsIconButtonBody: View {
     let configuration: ButtonStyleConfiguration
-    @Environment(\.isEnabled) private var isEnabled
     @State private var isHovered = false
 
     var body: some View {
@@ -105,12 +137,7 @@ private struct SettingsIconButtonBody: View {
             .frame(width: 24, height: 24)
             .background(Circle().fill(.white.opacity(configuration.isPressed ? 0.16 : isHovered ? 0.09 : 0)))
             .contentShape(Circle())
-            .scaleEffect(configuration.isPressed ? 0.92 : 1)
-            .opacity(isEnabled ? 1 : 0.4)
-            .onHover { hovering in
-                withAnimation(.easeOut(duration: 0.12)) { isHovered = hovering && isEnabled }
-            }
-            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+            .modifier(SettingsButtonFeedback(pressed: configuration.isPressed, depth: 0.92, hovered: $isHovered))
     }
 }
 

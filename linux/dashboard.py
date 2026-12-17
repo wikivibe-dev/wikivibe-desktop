@@ -15,6 +15,47 @@ CARDS = {'cost': 'Expenses', 'requests': 'Requests', 'tokens': 'Tokens',
          'forecast': 'Balance forecast', 'trend': 'Daily expenses', 'models': 'By model'}
 
 
+def account_css(theme):
+    # Native GTK adapter: keep the user's window theme; only actions use the brand fill.
+    background, surface, ink = THEMES[theme]
+    link = '#2848dc' if theme == 'White' else '#9dafff'
+    return f'''
+        @define-color wv_brand #2948ea;
+        @define-color wv_brand_hover #203bc9;
+        @define-color wv_on_brand #ffffff;
+        @define-color wv_link {link};
+        window.account, .account *, .edge * {{ transition: none; }}
+        window.account, .account notebook, .account viewport, .account flowbox,
+        .account notebook header, .account notebook stack, .account headerbar,
+        .account tab, .account checkbutton, .account scrolledwindow,
+        .account flowboxchild {{ background: {background}; color: {ink}; }}
+        .account tab:checked {{ background: {surface}; box-shadow: inset 0 -3px @wv_link; }}
+        .account button, .account entry, .account treeview, .account .tile,
+        .account treeview.view, .account combobox, .account cellview,
+        .edge button {{ background: {surface}; color: {ink}; border-radius: 9px; }}
+        menu, menuitem, popover {{ background: {surface}; color: {ink}; }}
+        menuitem:hover, .account treeview.view:selected, .account entry selection,
+        .account label selection {{ background: @wv_brand; color: @wv_on_brand; }}
+        menuitem label, menuitem cellview {{ color: inherit; }}
+        .account button:hover, .edge button:hover {{ background: mix({surface}, {ink}, 0.12); }}
+        .account label, .account image, .account arrow, .edge label {{
+            color: {ink}; text-shadow: none;
+        }}
+        .account button.wv-primary:not(:disabled) {{ background: @wv_brand; border-color: @wv_brand; }}
+        .account button.wv-primary:not(:disabled) label {{ color: @wv_on_brand; }}
+        .account button.wv-primary:hover:not(:disabled), .account button.wv-primary:active:not(:disabled) {{
+            background: @wv_brand_hover; border-color: @wv_brand_hover;
+        }}
+        .account button:disabled {{ opacity: 0.8; }}
+        .account button:focus, .edge button:focus, .account entry:focus,
+        .account checkbutton:focus, .account treeview.view:focus,
+        .account notebook:focus > header > tabs > tab:checked {{
+            outline: 2px solid @wv_link; outline-offset: -3px;
+        }}
+        .account button.wv-primary:focus {{ outline-color: @wv_on_brand; }}
+    '''.encode()
+
+
 def choices(names):
     combo = Gtk.ComboBoxText()
     for name in names:
@@ -38,6 +79,7 @@ class Dashboard(Gtk.Box):
             cell.set_property('ellipsize', Pango.EllipsizeMode.END)
         self.fill_keys([])
         self.run = Gtk.Button(label=tr('Show report'))
+        self.run.get_style_context().add_class('wv-primary')
         self.run.connect('clicked', self.load)
         for widget in (self.period, self.key, self.run):
             filters.add(widget)
@@ -141,29 +183,9 @@ class Dashboard(Gtk.Box):
 
     def configure(self, sender=None):
         theme = self.theme.get_active_id()
-        background, surface, ink = THEMES[theme]
         # Native GTK popups and dialogs live outside the account window.
         Gtk.Settings.get_default().set_property('gtk-application-prefer-dark-theme', theme != 'White')
-        self.css.load_from_data(f'''
-            window.account, .account *, .edge * {{ transition: none; }}
-            window.account, .account notebook, .account viewport, .account flowbox,
-            .account notebook header, .account notebook stack, .account headerbar,
-            .account tab, .account checkbutton, .account scrolledwindow,
-            .account flowboxchild {{ background: {background}; color: {ink}; }}
-            .account tab:checked {{ background: {surface}; box-shadow: inset 0 -3px #548aff; }}
-            .account button, .account entry, .account treeview, .account .tile,
-            .account treeview.view, .account combobox, .account cellview,
-            .edge button {{ background: {surface}; color: {ink}; border-radius: 9px; }}
-            menu, menuitem, popover {{ background: {surface}; color: {ink}; }}
-            menuitem:hover, .account treeview.view:selected, .account entry selection,
-            .account label selection {{ background: #354c9b; color: white; }}
-            menuitem label, menuitem cellview {{ color: inherit; }}
-            .account button:hover, .edge button:hover {{ background: mix({surface}, {ink}, 0.12); }}
-            .account label, .account image, .account arrow, .edge label {{
-                color: {ink}; text-shadow: none;
-            }}
-            .account button:disabled {{ opacity: 0.8; }}
-        '''.encode())
+        self.css.load_from_data(account_css(theme))
         self.grid.set_max_children_per_line(int(self.columns.get_active_id()))
         hidden = []
         for field, toggle in self.visible_cards.items():

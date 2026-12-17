@@ -35,6 +35,8 @@ struct WikiVibeAgentInstallView: View {
                         }
                         Spacer(minLength: 4)
                         Link(destination: agent.homepage) { Image(systemName: "arrow.up.right.square") }
+                            .accountLink(colorScheme)
+                            .accessibilityLabel(L10n.t("Official installation instructions") + ": " + agent.title)
                             .help(L10n.t("Official installation instructions"))
                     }
                     Button {
@@ -48,7 +50,7 @@ struct WikiVibeAgentInstallView: View {
                     .disabled(model.isBusy || model.selectedKey?.isUsable != true || !agent.supports(model.selectedKey?.protocols) || WikiVibeAgentService.nodeURL == nil)
                     .accessibilityIdentifier("agents.install.\(agent.rawValue)")
                     if !agent.supports(model.selectedKey?.protocols) {
-                        Text(L10n.t("Protocol not allowed")).font(.caption2).foregroundStyle(.orange)
+                        Text(L10n.t("Protocol not allowed")).font(.caption2).foregroundStyle(AccountControlPalette.ink(.warning, colorScheme))
                     }
                 }
                 .padding(10)

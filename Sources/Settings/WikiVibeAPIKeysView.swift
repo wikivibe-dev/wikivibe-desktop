@@ -18,7 +18,7 @@ struct WikiVibeAPIKeysView: View {
                         .accessibilityIdentifier("agents.install.progress")
                 }
                 if let error = model.error {
-                    Text(error).font(.callout).foregroundStyle(.red).textSelection(.enabled)
+                    Text(error).font(.callout).foregroundStyle(AccountControlPalette.ink(.failure, colorScheme)).textSelection(.enabled)
                         .accessibilityIdentifier("keys.error")
                 }
                 if let result = model.result { resultView(result) }
@@ -58,6 +58,7 @@ struct WikiVibeAPIKeysView: View {
             if model.hasLoaded && model.keys.isEmpty {
                 Text(L10n.t("No API keys were found. Create a key in the WikiVibe panel, then reload.")).foregroundStyle(.secondary)
                 Link(L10n.t("Open WikiVibe panel"), destination: WikiVibeAuthContract.api.appendingPathComponent("keys"))
+                    .accountLink(colorScheme)
             }
             AetherSelectionMenu(L10n.t("API key"), selection: $model.selectedKeyID,
                                 options: [nil] + model.keys.map { Optional($0.id) }, accent: .purple,
@@ -109,7 +110,6 @@ struct WikiVibeAPIKeysView: View {
                 Task { await model.loadModels(auth: auth) }
             }
             .buttonStyle(SettingsButtonStyle(kind: .prominent, dashboard: true))
-            .tint(.blue)
             .controlSize(.regular)
             .accessibilityIdentifier("keys.loadModels")
             .disabled(model.isBusy || model.selectedKey?.isUsable != true)
@@ -180,7 +180,7 @@ struct WikiVibeAPIKeysView: View {
                             Label(agent.title, systemImage: "terminal").font(.headline)
                             Text(agent.installCommand).font(.caption.monospaced())
                             Text(L10n.t("After installation succeeds, WikiVibe writes the selected key and models to this agent only. If the installer changes a configuration file, review the updated preview before writing."))
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(AccountControlPalette.ink(.warning, colorScheme))
                         }
                         catalogChanges(report)
                         Text(model.scope.title)
@@ -209,11 +209,11 @@ struct WikiVibeAPIKeysView: View {
                         Text(L10n.t("OpenCode: choose a model in its menu. oh-my-pi: /model; their current model selections and model roles are kept."))
                         if model.installationAgent == .codex || model.installationAgent == nil && model.effectiveAgents.contains(.codex) {
                             Text(L10n.t("Codex: when text models are available, this activates WikiVibe as the default provider, keeps an available text model or selects the first one, and clears the profile selection. An image-only catalog does not change the current text route. Restart Codex; restore returns the original configuration."))
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(AccountControlPalette.ink(.warning, colorScheme))
                         }
                         if model.installationAgent == .claude || model.installationAgent == nil && model.effectiveAgents.contains(.claude) {
                             Text(L10n.t("Claude Code: this replaces the global Anthropic gateway and authentication token. Choose an available model with /model in a new session. The model picker requires Claude Code 2.1.242 or newer."))
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(AccountControlPalette.ink(.warning, colorScheme))
                         }
                         Text(L10n.t("The model list proves access only to the catalog, not support for streaming, tools, reasoning or image generation."))
                         Text(L10n.t("Image output and reasoning support depend on the client and gateway. Setup never generates images."))
@@ -255,7 +255,7 @@ struct WikiVibeAPIKeysView: View {
                 }
                 if !change.staleSelections.isEmpty {
                     Text(L10n.t("Some selected models are no longer in this catalog. Review the selections below."))
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(AccountControlPalette.ink(.warning, colorScheme))
                     Text(change.staleSelections.joined(separator: ", ")).font(.caption.monospaced())
                 }
                 if let route = change.keptRoute {
@@ -288,7 +288,7 @@ struct WikiVibeAPIKeysView: View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(Array((report.failures ?? []).enumerated()), id: \.offset) { _, failure in
                 Text("\(WikiVibeAgent(rawValue: failure.agentId)?.title ?? failure.agentId): \(failure.message)")
-                    .foregroundStyle(.red).font(.caption)
+                    .foregroundStyle(AccountControlPalette.ink(.failure, colorScheme)).font(.caption)
             }
         }
     }

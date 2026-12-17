@@ -13,14 +13,14 @@ private enum AccountDashboardStyle {
     static let cardFill = Color.white.opacity(0.055)
     static let pageGlow = Color(red: 0.02, green: 0.32, blue: 0.95).opacity(0.16)
 
-    /// A hairline and a highlight are only visible if they are lighter than
-    /// the surface under them, which flips on the white theme.
-    static var cardEdge: Color {
-        Palette.currentTheme.isLight ? Color.black.opacity(0.10) : Color.white.opacity(0.10)
+    /// The default theme follows the Mac. Use the actual appearance here so a
+    /// light account window never draws a white outline on a white card.
+    static func cardEdge(for scheme: ColorScheme) -> Color {
+        (scheme == .light ? Color.black : Color.white).opacity(0.10)
     }
 
-    static var cardHighlight: Color {
-        Palette.currentTheme.isLight ? Color.black.opacity(0.04) : Color.white.opacity(0.06)
+    static func cardHighlight(for scheme: ColorScheme) -> Color {
+        scheme == .light ? Color.black.opacity(0.04) : Color.white.opacity(0.06)
     }
 
     /// The blue page glow belongs to the dark dashboard; on the neutral and
@@ -179,8 +179,7 @@ struct WikiVibeAccountView: View {
                     Label(L10n.t("Customize window"), systemImage: "slider.horizontal.3")
                 }
             }
-            .buttonStyle(SettingsButtonStyle(kind: .prominent, dashboard: true))
-            .tint(.blue)
+            .buttonStyle(SettingsButtonStyle(kind: auth.account == nil ? .standard : .prominent, dashboard: true))
             .controlSize(.regular)
             .accessibilityLabel(L10n.t("Customize window"))
             .help(L10n.t("Customize window"))
@@ -232,7 +231,7 @@ struct WikiVibeAccountView: View {
                 .fill(AccountDashboardStyle.cardFill(for: colorScheme))
                 .overlay {
                     RoundedRectangle(cornerRadius: AccountDashboardStyle.cardRadius, style: .continuous)
-                        .fill(LinearGradient(colors: [AccountDashboardStyle.cardHighlight, .clear],
+                        .fill(LinearGradient(colors: [AccountDashboardStyle.cardHighlight(for: colorScheme), .clear],
                                              startPoint: .topLeading, endPoint: .bottomTrailing))
                 }
         }
@@ -244,7 +243,7 @@ struct WikiVibeAccountView: View {
         }
         .overlay {
             RoundedRectangle(cornerRadius: AccountDashboardStyle.cardRadius, style: .continuous)
-                .strokeBorder(AccountDashboardStyle.cardEdge, lineWidth: 1)
+                .strokeBorder(AccountDashboardStyle.cardEdge(for: colorScheme), lineWidth: 1)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("account.card." + section.rawValue)
@@ -260,7 +259,7 @@ struct WikiVibeAccountView: View {
             actions
             if browserOpenFailed {
                 Text(L10n.t("Could not open the system browser."))
-                    .font(.callout).foregroundStyle(.red)
+                    .font(.callout).foregroundStyle(AccountControlPalette.ink(.failure, colorScheme))
             }
             DisclosureGroup(L10n.t("About signing in")) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -280,7 +279,7 @@ struct WikiVibeAccountView: View {
         switch auth.state {
         case .signedIn(let account):
             HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "checkmark.seal.fill").foregroundStyle(.green)
+                Image(systemName: "checkmark.seal.fill").foregroundStyle(AccountControlPalette.ink(.success, colorScheme))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(account.displayName).font(.headline)
                     if !account.email.isEmpty, account.email != account.displayName {
@@ -301,7 +300,7 @@ struct WikiVibeAccountView: View {
             Label {
                 Text(message).fixedSize(horizontal: false, vertical: true)
             } icon: {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(AccountControlPalette.ink(.warning, colorScheme))
             }
         }
     }
@@ -375,7 +374,9 @@ struct WikiVibeAccountView: View {
         case .signingIn:
             Button(L10n.t("Cancel")) { Task { await auth.cancelSignIn() } }
         default:
-            Button(L10n.t("Sign in")) { Task { await auth.signIn() } }.disabled(auth.isBusy)
+            Button(L10n.t("Sign in")) { Task { await auth.signIn() } }
+                .buttonStyle(SettingsButtonStyle(kind: .prominent, dashboard: true))
+                .disabled(auth.isBusy)
         }
     }
 
@@ -391,30 +392,30 @@ struct WikiVibeAccountView: View {
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
                 formRow(L10n.t("Theme")) {
                     AetherSelectionMenu(L10n.t("Theme"), selection: $preferences.appTheme,
-                                        options: AppTheme.allCases, accent: .blue,
+                                        options: AppTheme.allCases,
                                         identifier: "account.theme", title: \.title)
                 }
                 formRow(L10n.t("Language")) {
                     AetherSelectionMenu(L10n.t("Language"), selection: $preferences.language,
                                         options: [.system, .english, .russian, .simplifiedChinese],
-                                        accent: .blue, identifier: "account.language", title: \.title)
+                                        identifier: "account.language", title: \.title)
                 }
                 formRow(L10n.t("Screen edge")) {
                     AetherSelectionMenu(L10n.t("Screen edge"), selection: $preferences.notchEdge,
-                                        options: NotchEdge.allCases, accent: .blue, title: \.title)
+                                        options: NotchEdge.allCases, title: \.title)
                 }
                 formRow(L10n.t("Size")) {
                     AetherSelectionMenu(L10n.t("Size"), selection: $preferences.notchSize,
-                                        options: NotchSize.allCases, accent: .blue, title: \.title)
+                                        options: NotchSize.allCases, title: \.title)
                 }
                 formRow(L10n.t("Hover metric")) {
                     AetherSelectionMenu(L10n.t("Hover metric"), selection: $preferences.hoverStatistic,
-                                        options: HoverStatistic.allCases, accent: .blue,
+                                        options: HoverStatistic.allCases,
                                         identifier: "widget.metric", title: \.title)
                 }
                 formRow(L10n.t("Visibility")) {
                     AetherSelectionMenu(L10n.t("Visibility"), selection: $preferences.notchVisibility,
-                                        options: NotchVisibility.allCases, accent: .blue, title: \.title)
+                                        options: NotchVisibility.allCases, title: \.title)
                 }
             }
             Text(preferences.appTheme.explanation)
@@ -494,7 +495,6 @@ struct WikiVibeAccountView: View {
                 Spacer()
                 Button(L10n.t("Done")) { isCustomizing = false }
                     .buttonStyle(SettingsButtonStyle(kind: .prominent, dashboard: true))
-                    .tint(.blue)
                     .controlSize(.small)
             }
             ScrollView {
@@ -550,12 +550,12 @@ struct WikiVibeAccountView: View {
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 12) {
                 formRow(L10n.t("Card layout")) {
                     AetherSelectionMenu(L10n.t("Card layout"), selection: $preferences.accountWindowLayout.arrangement,
-                                        options: AccountWindowLayout.Arrangement.allCases, accent: .blue,
+                                        options: AccountWindowLayout.Arrangement.allCases,
                                         identifier: "layout.arrangement", title: \.title)
                 }
                 formRow(L10n.t("Card spacing")) {
                     AetherSelectionMenu(L10n.t("Card spacing"), selection: $preferences.accountWindowLayout.density,
-                                        options: AccountWindowLayout.Density.allCases, accent: .blue,
+                                        options: AccountWindowLayout.Density.allCases,
                                         identifier: "layout.density", title: \.title)
                 }
             }

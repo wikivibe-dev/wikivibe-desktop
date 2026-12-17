@@ -108,7 +108,7 @@ struct UsageDashboard<Panel: View>: View {
 
     private var periodPicker: some View {
         AetherSelectionMenu(L10n.t("Period"), selection: $preset, options: UsagePeriod.Preset.allCases,
-                            accent: .blue, identifier: "usage.period", title: \.title)
+                            identifier: "usage.period", title: \.title)
             .frame(width: 164)
     }
 

@@ -1,10 +1,14 @@
 """Run from the extracted package under Xvfb; no keyring or network access."""
+import os
 import tempfile
 import time
 from pathlib import Path
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
-from app import Desktop, GLib, Gdk
+from app import Desktop, GLib, Gdk, Gtk
+from i18n import tr
+import updates
 from client import Api, Session, Wallet
 
 
@@ -33,14 +37,46 @@ class Panel(Api):
         return dict(pages=1, items=items)
 
 
+def smoke_update_button(desktop, context, image):
+    menu = next(item for item in desktop.window.get_titlebar().get_children()
+                if isinstance(item, Gtk.MenuButton) and item.get_label() == tr("Updates"))
+    buttons = {item.get_label(): item for item in menu.get_popover().get_child().get_children()
+               if isinstance(item, Gtk.Button)}
+    check, upgrade = buttons[tr("Check for updates")], buttons[tr("Update and restart")]
+    assert not upgrade.get_visible()
+    with patch.object(updates, 'latest_linux_release', return_value='99.0.0'), \
+            patch.object(updates, '_download') as download:
+        check.clicked()
+        while not check.get_sensitive():
+            context.iteration(True)
+        assert upgrade.get_visible()
+        download.assert_not_called()
+        # A manual install after startup must win over the stale update offer.
+        replacement = image.with_name('replacement')
+        replacement.write_bytes(b'manual install')
+        replacement.replace(image)
+        upgrade.clicked()
+        while desktop.busy:
+            context.iteration(True)
+        download.assert_not_called()
+        assert image.read_bytes() == b'manual install'
+        assert desktop.restart is None and desktop.account.name == 'Fixture'
+        assert check.get_sensitive() and upgrade.get_sensitive()
+        assert desktop.status.get_text() == tr("The AppImage moved or changed. Reopen WikiVibe from the current file.")
+
+
 with tempfile.TemporaryDirectory() as home:
     desktop = Desktop(api=Panel(), store=Store(), home=Path(home))
     desktop.register(None)
-    desktop.activate()
+    image = Path(home) / 'WikiVibe.AppImage'
+    image.write_bytes(b'old')
+    with patch.dict(os.environ, APPDIR=str(Path(updates.__file__).resolve().parent), APPIMAGE=str(image)):
+        desktop.activate()
     desktop.show_account()
     context = GLib.MainContext.default()
     while desktop.busy:
         context.iteration(True)
+    smoke_update_button(desktop, context, image)
     assert desktop.load_keys.get_sensitive(), desktop.status.get_text()
     desktop.load_keys.clicked()
     while desktop.busy:
@@ -95,6 +131,25 @@ with tempfile.TemporaryDirectory() as home:
 
     for theme in ('Gray', 'Black', 'White'):
         dashboard.theme.set_active_id(theme)
+        # The primary role is explicit: never promote sign-out or restore by position.
+        assert dashboard.run.get_style_context().has_class('wv-primary')
+        assert desktop.preview_button.get_style_context().has_class('wv-primary')
+        assert not desktop.restore_button.get_style_context().has_class('wv-primary')
+        assert not desktop.auth_button.get_style_context().has_class('wv-primary')
+        context_style = dashboard.run.get_style_context()
+        for role, against, minimum in [('wv_on_brand', 'wv_brand', 4.5),
+                                       ('wv_on_brand', 'wv_brand_hover', 4.5),
+                                       ('wv_link', None, 3.0)]:
+            found, color = context_style.lookup_color(role)
+            assert found, role
+            if against:
+                found, fill = context_style.lookup_color(against)
+                assert found, against
+            else:
+                background = desktop.window.get_style_context()
+                fill = background.get_property('background-color', background.get_state())
+            dark, light = sorted((luminance(color), luminance(fill)))
+            assert (light + .05) / (dark + .05) >= minimum, (theme, role)
         for text, surface in [(desktop.balance, desktop.window), (desktop.edge_value, desktop.edge_button),
                               (dashboard.run.get_child(), dashboard.run), (dashboard.fields[0], dashboard.fields[0])]:
             fg = text.get_style_context()

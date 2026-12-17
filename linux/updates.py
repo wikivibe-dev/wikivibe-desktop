@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import subprocess
 import tempfile
 import threading
@@ -108,15 +109,41 @@ def _download(version, package):
         os.fsync(target.fileno())
 
 
-def _upgrade(current, version, image):
+class _ImageChanged(ValueError):
+    """The running AppImage no longer matches the file at its startup path."""
+
+
+def _check_image(image, original=None):
+    try:
+        current = image.lstat()
+    except OSError as exc:
+        raise _ImageChanged from exc
+    if not stat.S_ISREG(current.st_mode):
+        raise _ImageChanged
+    if original is not None and (
+        not os.path.samestat(current, original)
+        or current.st_size != original.st_size
+        or current.st_mtime_ns != original.st_mtime_ns
+        or current.st_ctime_ns != original.st_ctime_ns
+        or current.st_mode != original.st_mode
+    ):
+        raise _ImageChanged
+    return current
+
+
+def _upgrade(current, version, image, original=None):
     if version_key(version) <= version_key(current):
         raise ValueError('Not an upgrade')
+    if image:
+        original = _check_image(image, original)
     # Stage beside the running AppImage so replacement is a single rename.
     with tempfile.TemporaryDirectory(dir=image.parent if image else '/tmp') as directory:
         package = Path(directory) / ('update.AppImage' if image else 'update.deb')
         _download(version, package)
         if image:
-            package.chmod(0o755)
+            # Keep private installations private. Never copy special or shared write bits.
+            package.chmod((original.st_mode & 0o755) | 0o100)
+            _check_image(image, original)
             os.replace(package, image)
             return str(image)
         expected = ('wikivibe-linux', version.replace('-', '~'), 'amd64')
@@ -133,8 +160,12 @@ def _appimage():
     appdir = os.environ.get('APPDIR')
     image = os.environ.get('APPIMAGE')
     if appdir and image and Path(__file__).resolve().is_relative_to(Path(appdir).resolve()):
-        return Path(image).resolve() if Path(image).is_file() else None
-    return None
+        try:
+            path = Path(image).resolve(strict=True)
+            return path, _check_image(path)
+        except (OSError, RuntimeError, _ImageChanged):
+            pass
+    return None, None
 
 
 def install(desktop, header):
@@ -168,7 +199,7 @@ def install(desktop, header):
     upgrade.set_no_show_all(True)
     upgrade.get_style_context().add_class("suggested-action")
     box.add(upgrade)
-    image = _appimage()
+    image, original = _appimage()
     supported = image is not None or Path(__file__).resolve().parent == Path('/usr/lib/wikivibe-linux')
     box.show_all()
     last_update = None
@@ -185,18 +216,20 @@ def install(desktop, header):
 
         def work():
             try:
-                return _upgrade(current, version, image)
+                return _upgrade(current, version, image, original), None
+            except _ImageChanged:
+                return None, tr("The AppImage moved or changed. Reopen WikiVibe from the current file.")
             except (OSError, HTTPException, ValueError, KeyError, TypeError, RecursionError, subprocess.SubprocessError):
-                return None
+                return None, tr("Update cancelled or failed. Retry or install from GitHub.")
 
-        def completed(launcher):
+        def completed(result):
+            launcher, error = result
             if launcher:
                 desktop.restart = launcher
                 desktop.quit()
                 return
             button.set_sensitive(True)
             upgrade.set_sensitive(True)
-            error = tr("Update cancelled or failed. Retry or install from GitHub.")
             status.set_text(error)
             desktop.status.set_text(error)
 

@@ -49,7 +49,7 @@ struct WikiVibeModelContextRow: View {
 
             Button { showingDetails.toggle() } label: {
                 Image(systemName: retired ? "exclamationmark.triangle" : "info.circle")
-                    .foregroundStyle(retired ? Color.orange : Color.secondary)
+                    .foregroundStyle(retired ? AccountControlPalette.ink(.warning, colorScheme) : Color.secondary)
                     .frame(width: 22, height: 28)
             }
             .buttonStyle(.plain)
@@ -73,10 +73,12 @@ struct WikiVibeModelContextRow: View {
             } else {
                 Text(L10n.t("No exact official limit found for this catalog ID."))
             }
-            if let url = item.documentationURL { Link(L10n.t("Source"), destination: url) }
+            if let url = item.documentationURL {
+                Link(L10n.t("Source"), destination: url).accountLink(colorScheme)
+            }
             if retired {
                 Text(L10n.t("Google has shut down this preview. Gateway availability is not verified."))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(AccountControlPalette.ink(.warning, colorScheme))
             }
             if let limit = contextWindow {
                 Text(L10n.t("Custom tokens")).font(.subheadline)
