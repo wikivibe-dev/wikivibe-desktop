@@ -4,7 +4,10 @@ import SwiftUI
 
 /// Account and public gateway statistics only; no agent or credential discovery.
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
+    private let menuReadings = InformerValues()
+    private var menuOpen = false
+    private var menuConfiguration: (language: AppLanguage, hidden: Bool)?
     private var fleet: NotchFleet?
     private var preferences: Preferences?
     private var accountWindow: NSWindow?
@@ -54,7 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
             .store(in: &cancellables)
         preferences.$hoverStatistic.combineLatest(preferences.$informer, preferences.$notchVisibility)
-            .receive(on: RunLoop.main)
+            .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.updateLocalizedSurface() }
             .store(in: &cancellables)
         updateLocalizedSurface()
@@ -111,15 +114,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if let preferences {
             let hover: HoverStatistic = preferences.notchVisibility == .hidden ? .hidden : preferences.hoverStatistic
             let info = preferences.informer
-            auth.setHoverSpendingEnabled(hover.usesDashboard || info.needsSummary)
+            auth.setHoverSpendingEnabled(menuOpen || hover.usesDashboard || info.needsSummary)
             let redraw: () -> Void = { [weak self] in
                 guard let self else { return }
                 self.fleet?.setSnapshots([self.accountSnapshot])
                 self.installMenu()
             }
-            monthRange.update(hover == .month || info.metrics.contains(.month) ? .month : .hidden,
+            monthRange.update(menuOpen || hover == .month || info.metrics.contains(.month) ? .month : .hidden,
                               auth: auth, onUpdate: redraw)
-            weekRange.update(hover == .forecast || info.metrics.contains(.forecast) ? .forecast : .hidden,
+            weekRange.update(menuOpen || hover == .forecast || info.metrics.contains(.forecast) ? .forecast : .hidden,
                              auth: auth, onUpdate: redraw)
         }
         fleet?.setSnapshots([accountSnapshot])
@@ -187,6 +190,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         fleet.apply(foldsForFullScreen: preferences.foldsForFullScreen)
     }
 
+    func menuWillOpen(_ menu: NSMenu) {
+        menuOpen = true
+        updateLocalizedSurface()
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        menuOpen = false
+        DispatchQueue.main.async { [weak self] in self?.updateLocalizedSurface() }
+    }
+
     private func installMenu() {
         guard let preferences else { return }
         let info = preferences.informer
@@ -198,32 +211,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let title = rows.map(\.value).joined(separator: " · ")
         let summary = rows.map { "\($0.label): \($0.value)" }
         if let button = item.button {
-            button.image = NSImage(systemSymbolName: "w.circle", accessibilityDescription: "WikiVibe")
+            let size = CGFloat(info.points)
+            let font = NSFont.monospacedDigitSystemFont(ofSize: size, weight: .regular)
+            let icon = NSImage(systemSymbolName: "w.circle", accessibilityDescription: "WikiVibe")?
+                .withSymbolConfiguration(.init(pointSize: size, weight: .regular))
+            button.image = icon
             button.imagePosition = rows.isEmpty ? .imageOnly : .imageLeading
-            button.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
-            button.title = title
+            button.font = font
+            // Centre the digit band, not the full line including descenders.
+            let offset = (font.ascender + font.descender - font.capHeight) / 2
+            button.attributedTitle = NSAttributedString(string: title, attributes: [.font: font, .baselineOffset: offset])
             button.toolTip = (["WikiVibe"] + summary).joined(separator: "\n")
             button.setAccessibilityLabel(button.toolTip)
         }
+        if menuOpen {
+            var all = info
+            all.metrics = InformerMetric.allCases
+            all.showLabels = true
+            let values = all.readings(wallet: auth.wallet, spending: auth.spending, month: monthRange.cost,
+                                      week: weekRange.cost, speed: speed)
+            menuReadings.values = Dictionary(uniqueKeysWithValues: zip(all.metrics, values.map(\.value)))
+            return
+        }
+        if !menuReadings.values.isEmpty { menuReadings.values = [:] }
+        let hidden = preferences.notchVisibility == .hidden
+        guard menuConfiguration?.language != preferences.language || menuConfiguration?.hidden != hidden else { return }
+        menuConfiguration = (preferences.language, hidden)
         let menu = NSMenu()
         func add(_ title: String, _ action: Selector? = nil, key: String = "") {
             let entry = NSMenuItem(title: title, action: action, keyEquivalent: key)
             entry.target = self
             menu.addItem(entry)
         }
-        if let wallet = auth.wallet, !info.metrics.contains(.balance) {
-            add(L10n.t("Balance") + ": " + wallet.regularText)
-        }
-        for line in summary { add(line) }
-        if menu.items.count > 0 { menu.addItem(.separator()) }
-        add("WikiVibe…", #selector(showAccount))
+        menu.delegate = self
+        let panel = NSHostingView(rootView: InformerMenu(preferences: preferences, readings: menuReadings))
+        panel.setFrameSize(panel.fittingSize)
+        let controls = NSMenuItem()
+        controls.view = panel
+        menu.addItem(controls)
+        menu.addItem(.separator())
+        add(L10n.t("Open account"), #selector(showAccount), key: ",")
         add(L10n.t("Statistics"), #selector(showStatistics))
-        add(preferences.notchVisibility == .hidden ? L10n.t("Show edge widget") : L10n.t("Hide edge widget"),
-            #selector(toggleWidget))
-        add(L10n.t("Refresh now"), #selector(refreshReadings))
+        add(hidden ? L10n.t("Show widget") : L10n.t("Hide widget"), #selector(toggleWidget))
+        add(L10n.t("Refresh"), #selector(refreshReadings))
         add(L10n.t("Top up"), #selector(openTopUp))
         menu.addItem(.separator())
-        add(L10n.t("Menu bar") + "…", #selector(configureInformer), key: ",")
         add(L10n.t("Check for updates…"), #selector(checkForUpdates))
         menu.addItem(.separator())
         add(L10n.t("Quit WikiVibe"), #selector(quit), key: "q")
@@ -279,13 +311,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if accountWindow?.isMiniaturized == true { accountWindow?.deminiaturize(nil) }
         accountWindow?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
-    }
-
-    @objc private func configureInformer() {
-        openSettings()
-        DispatchQueue.main.async {
-            NotificationCenter.default.post(name: .showInformerSettings, object: nil)
-        }
     }
 
     @objc private func toggleWidget() {

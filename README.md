@@ -8,7 +8,7 @@
 
 ## Русский
 
-Нажмите значок WikiVibe рядом с часами → «Строка меню…». Отметьте показатели, расставьте их стрелками или выберите «Только значок». Чтобы оставить один информер, отключите показ виджета и открытие окна при запуске, затем закройте окно. Для TPS выберите модель из отмеченных в карточке скорости.
+Нажмите значок WikiVibe рядом с часами. Отмечайте показатели в нужном порядке прямо в меню. Повторный щелчок убирает показатель, «Только значок» убирает все. Здесь же можно отключить подписи, сократить числа и выбрать размер шрифта (10–16 пт). Чтобы оставить один информер, отключите открытие окна при запуске, нажмите «Скрыть виджет» и закройте окно. Модель TPS можно сменить в «Настроить окно» → «Строка меню».
 
 Открытая вкладка «Статистика» обновляется каждые 60 секунд. Если сменить вкладку или скрыть окно, автообновление отчёта приостанавливается.
 
@@ -187,7 +187,7 @@ make test TEST_FLAGS='-only-testing:WikiVibeTests/NotchEdgeTests -only-testing:W
 
 ## English
 
-Click the WikiVibe icon near the clock → Menu bar… to select and reorder readings or choose Icon only. For menu-bar-only mode, disable the edge widget and opening the account window at launch, then close the window. Choose a TPS model from the speed card selection.
+Click WikiVibe near the clock and select readings in display order without closing the menu. Click again to remove one, or choose Icon only to clear all. Toggle labels, compact counts and set the font size (10–16 pt) here. For menu-bar-only mode, disable opening at launch, hide the widget and close the window. Choose a TPS model under Customize window → Menu bar.
 
 Statistics refreshes every 60 seconds while visible. Switching tabs or hiding the window pauses report updates.
 
@@ -367,7 +367,7 @@ The WikiVibe icon came from a 256×256 local reference image. Larger app-icon si
 
 ## 简体中文
 
-点击时钟旁的 WikiVibe 图标 → 菜单栏，选择指标并调整顺序，或选择“仅图标”。如只需菜单栏，关闭边缘小组件和启动时打开账户窗口的选项，然后关闭窗口。TPS 模型可从速度卡片中已选的模型中选择。
+点击时钟旁的 WikiVibe 图标，按显示顺序选择指标，菜单不会关闭。再次点击取消选择，或选择“仅图标”清空所有指标。可隐藏标签、缩写数量并设置字号（10–16 磅）。如只需菜单栏，请禁用启动时打开账户窗口、隐藏小组件并关闭窗口。可在“自定义窗口”→“菜单栏”选择 TPS 模型。
 
 [Linux 安装和更新（.deb 和 AppImage，X11 和 Wayland）](linux/README.md)
 

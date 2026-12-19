@@ -135,10 +135,6 @@ struct WikiVibeAccountView: View {
             }
         }
         .frame(minWidth: 420, minHeight: 240)
-        .onReceive(NotificationCenter.default.publisher(for: .showInformerSettings)) { _ in
-            isCustomizing = false
-            editingInformer = true
-        }
         .sheet(isPresented: $editingInformer) {
             InformerSettings(preferences: preferences, performance: performance)
         }

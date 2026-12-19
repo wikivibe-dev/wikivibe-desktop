@@ -1,6 +1,11 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Font size": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Размер шрифта"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"字号"}}}},
+    "Show labels": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Показывать подписи"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"显示标签"}}}},
+    "Open account": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Открыть аккаунт"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"打开账户"}}}},
+    "Show widget": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Показать виджет"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"显示小组件"}}}},
+    "Hide widget": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Скрыть виджет"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"隐藏小组件"}}}},
     "Model speed (TPS)": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Скорость модели (TPS)"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"模型速度 (TPS)"}}}},
     "/mo": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"/мес."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"/月"}}}},
     "req.": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"запр."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"请求"}}}},

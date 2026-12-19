@@ -3,6 +3,78 @@ import XCTest
 @testable import Codenotch
 
 final class DashboardEdgeTests: XCTestCase {
+    func testPreview34SelectionOrderLabelsAndFontLimits() throws {
+        let saved = Data(#"{"metrics":["speed","balance"],"openAtLaunch":false,"compact":false,"lastVisible":"onHover"}"#.utf8)
+        var info = try JSONDecoder().decode(MenuBarInformer.self, from: saved)
+        XCTAssertEqual(info.metrics, [.speed, .balance])
+        XCTAssertEqual(info.points, 13)
+        info.toggle(.speed)
+        info.toggle(.requests)
+        info.toggle(.speed)
+        XCTAssertEqual(info.metrics, [.balance, .requests, .speed])
+        let spending = AccountSpending(today: 0, total: 0, todayRequests: 7, todayTokens: 123)
+        func values() -> [String] {
+            info.readings(wallet: nil, spending: spending, month: nil, week: nil, speed: "42 tok/s").map(\.value)
+        }
+        XCTAssertEqual(values().last, "42 tok/s")
+        info.showLabels = false
+        XCTAssertEqual(values(), ["—", "7", "42"])
+        info.metrics = []
+        for metric in InformerMetric.allCases.reversed() { info.toggle(metric) }
+        XCTAssertEqual(info.metrics, Array(InformerMetric.allCases.reversed()))
+        for (size, expected) in [(9, 10), (10, 10), (14, 14), (16, 16), (17, 16)] {
+            info.fontSize = size
+            let restored = try JSONDecoder().decode(MenuBarInformer.self, from: JSONEncoder().encode(info))
+            XCTAssertEqual(restored.points, expected)
+            XCTAssertEqual(restored.showLabels, false)
+        }
+    }
+
+    @MainActor
+    func testMenuSelectionKeepsPanelVisibleWithoutAccountWindow() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let prefs = Preferences(defaults: defaults)
+        let readings = InformerValues()
+        readings.values = [.balance: "$12.34", .tokens: "123"]
+        let panel = NSHostingView(rootView: InformerMenu(preferences: prefs, readings: readings))
+        panel.setFrameSize(panel.fittingSize)
+        let menu = NSMenu()
+        let item = NSMenuItem()
+        item.view = panel
+        menu.addItem(item)
+        let timer = Timer(timeInterval: 0.15, repeats: false) { _ in
+            MainActor.assumeIsolated {
+                guard let window = panel.window else { return XCTFail("Missing menu window") }
+                XCTAssertTrue(window.isVisible)
+                XCTAssertGreaterThanOrEqual(panel.frame.height, panel.fittingSize.height)
+                for metric in [InformerMetric.tokens, .balance] {
+                    let index = InformerMetric.allCases.firstIndex(of: metric)!
+                    let top = CGFloat(8 + 11 + index * 28)
+                    let point = panel.convert(NSPoint(x: 65, y: panel.isFlipped ? top : panel.bounds.height - top), to: nil)
+                    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                        let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                                                       timestamp: ProcessInfo.processInfo.systemUptime,
+                                                       windowNumber: window.windowNumber, context: nil,
+                                                       eventNumber: 0, clickCount: 1, pressure: 1)!
+                        window.sendEvent(event)
+                    }
+                }
+            }
+        }
+        let close = Timer(timeInterval: 0.65, repeats: false) { _ in
+            MainActor.assumeIsolated { menu.cancelTracking() }
+        }
+        timer.fireDate = Date(timeIntervalSinceNow: 0.15)
+        close.fireDate = Date(timeIntervalSinceNow: 0.65)
+        RunLoop.main.add(timer, forMode: .common)
+        RunLoop.main.add(close, forMode: .common)
+        defer { timer.invalidate(); close.invalidate() }
+        menu.popUp(positioning: nil, at: NSPoint(x: 100, y: 500), in: nil)
+        XCTAssertEqual(prefs.informer.metrics, [.tokens, .balance])
+    }
+
     @MainActor
     func testInformerOnlySurvivesRestartAndRestoresPinnedWidget() throws {
         let suite = UUID().uuidString
