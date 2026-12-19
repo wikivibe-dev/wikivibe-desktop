@@ -153,6 +153,7 @@ final class NotchFleet {
     }
 
     func stop() {
+        hasShown = false
         cancellables.removeAll()
         for id in controllers.keys {
             controllers[id]?.retire()
@@ -176,7 +177,12 @@ final class NotchFleet {
     }
 
     func apply(_ visibility: NotchVisibility) {
+        let wasHidden = self.visibility == .hidden
         self.visibility = visibility
+        if hasShown && wasHidden != (visibility == .hidden) {
+            reconcile(screens: NSScreen.screens)
+            return
+        }
         for controller in controllers.values {
             controller.apply(visibility)
         }
@@ -425,11 +431,16 @@ final class NotchFleet {
 
     private func reconcile(screens: [NSScreen]) {
         let desired: [NSScreen]
-        switch scope {
-        case .mainDisplay:
-            desired = NotchGeometry.preferredScreen(from: screens, preference: displayPreference).map { [$0] } ?? []
-        case .allDisplays:
-            desired = screens
+        // A hidden widget owns no panel or cursor monitors, even on newly attached screens.
+        if visibility == .hidden {
+            desired = []
+        } else {
+            switch scope {
+            case .mainDisplay:
+                desired = NotchGeometry.preferredScreen(from: screens, preference: displayPreference).map { [$0] } ?? []
+            case .allDisplays:
+                desired = screens
+            }
         }
         let keys = desired.map(Self.key)
         // Screen numbers are unique per display; if they ever are not, fall

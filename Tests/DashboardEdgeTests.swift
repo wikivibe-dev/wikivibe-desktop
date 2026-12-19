@@ -34,6 +34,62 @@ final class DashboardEdgeTests: XCTestCase {
         XCTAssertTrue(window.isVisible)
     }
 
+    @MainActor
+    func testHiddenLaunchAndWidgetClicksKeepStatusMenuAvailable() async throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let policy = NSApp.activationPolicy()
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            NSApp.setActivationPolicy(policy)
+        }
+        let saved = Preferences(defaults: defaults)
+        saved.notchVisibility = .alwaysShow
+        saved.setWidgetShown(false)
+        saved.informer.openAtLaunch = false
+        saved.informer.metrics = [.balance]
+        let prefs = Preferences(defaults: defaults)
+        let auth = WikiVibeAuthCoordinator(store: StubSessionStore(session: nil), defaults: defaults)
+        let delegate = AppDelegate(auth: auth)
+        let fleet = delegate.startInterface(preferences: prefs)
+        defer {
+            delegate.accountWindow?.close()
+            delegate.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification))
+        }
+        XCTAssertNil(delegate.accountWindow)
+        XCTAssertTrue(fleet.controllersForTesting.isEmpty)
+        let item = try XCTUnwrap(delegate.statusItem)
+        XCTAssertTrue(item.isVisible)
+        XCTAssertNotNil(item.menu)
+        fleet.apply(scope: .allDisplays)
+        fleet.reconcileForTesting()
+        XCTAssertTrue(fleet.controllersForTesting.isEmpty)
+        prefs.setWidgetShown(true)
+        fleet.apply(prefs.notchVisibility)
+        let controller = try XCTUnwrap(fleet.controllersForTesting.first)
+        XCTAssertTrue(controller.model.isAlwaysOn)
+        let click = try XCTUnwrap(controller.onRefreshProvider)
+        let id = try XCTUnwrap(controller.model.snapshots.first).providerID
+        await click(id)
+        let window = try XCTUnwrap(delegate.accountWindow)
+        XCTAssertTrue(window.isVisible)
+        await click(id)
+        XCTAssertTrue(window.isVisible)
+        XCTAssertTrue(delegate.statusItem === item && item.isVisible)
+        prefs.setWidgetShown(false)
+        fleet.apply(prefs.notchVisibility)
+        window.performClose(nil)
+        XCTAssertFalse(window.isVisible)
+        XCTAssertTrue(fleet.controllersForTesting.isEmpty)
+        XCTAssertTrue(delegate.statusItem === item && item.isVisible)
+        XCTAssertTrue(item.button?.window?.isVisible == true)
+        let menu = try XCTUnwrap(item.menu)
+        let account = try XCTUnwrap(menu.items.firstIndex { $0.action == NSSelectorFromString("showAccount") })
+        menu.performActionForItem(at: account)
+        XCTAssertTrue(window.isVisible)
+        XCTAssertTrue(fleet.controllersForTesting.isEmpty)
+    }
+
     func testInformerSeparatesMonthFromForecastAndPreservesZero() {
         let wallet = WikiVibeWallet(regular: 12, bonus: nil, frozen: nil, currencyName: "USD", currencySymbol: "$")
         let spending = AccountSpending(today: 0, total: 8, todayRequests: 0, todayTokens: 12345678)

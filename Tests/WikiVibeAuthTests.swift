@@ -598,7 +598,7 @@ final class WikiVibeAuthCoordinatorTests: XCTestCase {
 
 /// A session store that keeps everything in memory, so the lifecycle can be
 /// driven without a login keychain.
-private final class StubSessionStore: WikiVibeSessionStoreInterface {
+final class StubSessionStore: WikiVibeSessionStoreInterface {
     private(set) var saved: WikiVibeSession?
     private(set) var cleared = false
     var clearSucceeds = true
