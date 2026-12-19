@@ -97,7 +97,6 @@ const IMAGE_SKILL = '.codex/skills/wikivibe-images/SKILL.md';
 const IMAGE_SKILL_SOURCE = 'wikivibe-images.SKILL.md';
 const DISABLED_SKILL = 'imagegen';
 const ADAPTER_DIR = path.dirname(fileURLToPath(import.meta.url));
-function imageMCPRel(agent) { return agent.id === 'codex' ? IMAGE_MCP_SCRIPT : null; }
 function imageMCPBlock(root) {
   return [
     `[mcp_servers.${IMAGE_MCP_ID}]`,
