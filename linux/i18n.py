@@ -19,6 +19,9 @@ def system_language():
 
 
 _RU = {
+    "Show widget": "Показывать виджет",
+    "Widget size": "Размер виджета",
+    "Requires a system tray": "Нужен системный трей",
     "Open WikiVibe account": "Открыть аккаунт WikiVibe",
     "Account": "Аккаунт",
     "Refresh account": "Обновить данные аккаунта",
@@ -62,6 +65,23 @@ _RU = {
     "Available models": "Доступные модели",
     "Load models": "Загрузить модели",
     "Loading models...": "Загружаем модели…",
+    "Install agent…": "Установить агента…",
+    "Install": "Установить",
+    "Verify": "Проверить",
+    "Already installed. Check the version without downloading again.":
+        "Агент уже установлен. Проверьте версию без повторного скачивания.",
+    "Run this third-party installer as your user, without the API key? Requires: {tools}.":
+        "Запустить сторонний установщик от вашего имени без передачи API-ключа? Требуется: {tools}.",
+    "Installing or verifying {agent}…": "Установка или проверка {agent}…",
+    "Installation cancelled.": "Установка отменена.",
+    "Installation failed. Check your home directory, network and required tools, then retry.":
+        "Установка не удалась. Проверьте права на домашнюю папку, сеть и нужные программы, затем повторите попытку.",
+    "Could not verify the agent executable.": "Не удалось проверить исполняемый файл агента.",
+    "{agent} is installed.": "Агент {agent} установлен.",
+    "Select a compatible key and gateway, then choose Preview setup.":
+        "Выберите совместимый ключ и шлюз, затем нажмите «Проверить настройку».",
+    "Preview compatible models for {agent} only? Nothing is written until you choose Apply.":
+        "Проверить совместимые модели только для {agent}? Настройки запишутся только после нажатия «Применить».",
     "Preview setup": "Проверить настройку",
     "Preview restore": "Проверить откат",
     "Checking agent configurations...": "Проверяем настройки агентов…",
@@ -144,7 +164,14 @@ _RU.update({
     "Could not load the public model catalog.": "Не удалось загрузить публичный каталог моделей.",
     "Updating model speed…": "Обновляем показатели скорости…",
     "The public model catalog is empty.": "Публичный каталог моделей пуст.",
-    "Select models to show in the widget tooltip.": "Выберите модели для показа в подсказке виджета.",
+    "Select models to show on hover.": "Выберите модели для показа при наведении.",
+    "On hover": "При наведении",
+    "Expenses today": "Расходы сегодня",
+    "Expenses this month": "Расходы с начала месяца",
+    "Requests today": "Запросы сегодня",
+    "Tokens today": "Токены сегодня",
+    "Hide": "Скрыть",
+    "Top up": "Пополнить",
     "Not in catalog · uncheck to remove": "Нет в каталоге · снимите отметку, чтобы удалить",
     "Update failed": "Ошибка обновления",
     "Loading…": "Загружаем…",
@@ -170,6 +197,9 @@ _RU.update({
 _RU.update({'Language': 'Язык', 'System': 'Как в системе',
             'Restart WikiVibe to change the language.': 'Перезапустите WikiVibe для смены языка.'})
 _ZH = {
+    "Show widget": "显示小组件",
+    "Widget size": "小组件大小",
+    "Requires a system tray": "需要系统托盘",
     "Open WikiVibe account": "打开 WikiVibe 账户",
     "Account": "账户",
     "Refresh account": "刷新账户",
@@ -210,6 +240,21 @@ _ZH = {
     "Available models": "可用模型",
     "Load models": "加载模型",
     "Loading models...": "正在加载模型…",
+    "Install agent…": "安装智能体…",
+    "Install": "安装",
+    "Verify": "验证",
+    "Already installed. Check the version without downloading again.": "已安装。验证版本，无需重新下载。",
+    "Run this third-party installer as your user, without the API key? Requires: {tools}.":
+        "是否以当前用户身份运行第三方安装程序？不会传递 API 密钥。需要：{tools}。",
+    "Installing or verifying {agent}…": "正在安装或验证 {agent}…",
+    "Installation cancelled.": "安装已取消。",
+    "Installation failed. Check your home directory, network and required tools, then retry.":
+        "安装失败。请检查主目录权限、网络和所需工具，然后重试。",
+    "Could not verify the agent executable.": "无法验证智能体的可执行文件。",
+    "{agent} is installed.": "已安装 {agent}。",
+    "Select a compatible key and gateway, then choose Preview setup.": "请选择兼容的密钥和网关，然后点击“预览配置”。",
+    "Preview compatible models for {agent} only? Nothing is written until you choose Apply.":
+        "是否仅预览 {agent} 的兼容模型？在点击“应用”之前不会写入配置。",
     "Preview setup": "预览配置",
     "Preview restore": "预览恢复",
     "Checking agent configurations...": "正在检查智能体配置…",
@@ -297,7 +342,14 @@ _ZH = {
     "Could not load the public model catalog.": "无法加载公开模型目录。",
     "Updating model speed…": "正在更新模型速度…",
     "The public model catalog is empty.": "公开模型目录为空。",
-    "Select models to show in the widget tooltip.": "选择要在组件提示中显示的模型。",
+    "Select models to show on hover.": "选择悬停时要显示的模型。",
+    "On hover": "悬停时显示",
+    "Expenses today": "今日费用",
+    "Expenses this month": "本月费用",
+    "Requests today": "今日请求数",
+    "Tokens today": "今日令牌数",
+    "Hide": "隐藏",
+    "Top up": "充值",
     "Not in catalog · uncheck to remove": "不在目录中 · 取消勾选以移除",
     "Update failed": "更新失败",
     "Loading…": "加载中…",

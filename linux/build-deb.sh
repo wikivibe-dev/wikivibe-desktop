@@ -24,7 +24,7 @@ doc="$pkg/usr/share/doc/wikivibe-linux"
 install -d "$pkg/DEBIAN" "$app" "$doc" "$pkg/usr/bin" "$pkg/usr/share/applications" \
     "$pkg/usr/share/icons/hicolor/256x256/apps"
 install -m 644 "$root/linux/control" "$pkg/DEBIAN/control"
-for module in app client session i18n dashboard usage speed speed_ui updates; do
+for module in app client session i18n dashboard usage speed speed_ui updates widget hover installer; do
     install -m 644 "$root/linux/$module.py" "$app/"
 done
 install -m 755 "$work/$node_archive/bin/node" "$app/node"

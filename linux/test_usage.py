@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 from client import Api, ClientError, Session, Wallet
 from session import AccountSession
 from test_client import local_http, reply
-from usage import report
+from usage import hover_metric, report
 
 
 class UsageTests(unittest.TestCase):
@@ -28,6 +28,27 @@ class UsageTests(unittest.TestCase):
         zone = patch.dict(os.environ, TZ="America/Los_Angeles")
         zone.start()
         self.addCleanup(zone.stop)
+
+    def test_hover_only_reads_the_selected_local_range(self):
+        totals = {"total_actual_cost": 14, "total_requests": 0, "total_tokens": 9_000_000_000}
+        for metric, first, last, expected in [("today", 10, 10, 14), ("month", 1, 10, 14),
+                                               ("requests", 10, 10, 0), ("tokens", 10, 10, 9_000_000_000),
+                                               ("forecast", 3, 9, 2.5)]:
+            with self.subTest(metric=metric), patch.object(self.account.api, "panel", return_value=totals) as get:
+                self.assertEqual(hover_metric(self.account, metric), expected)
+                get.assert_called_once()
+                url = urlsplit(get.call_args.args[0])
+                self.assertEqual(url.path, "usage/stats")
+                self.assertEqual(parse_qs(url.query), {"start_date": [f"2024-03-{first:02d}"],
+                                                       "end_date": [f"2024-03-{last:02d}"],
+                                                       "timezone": ["America/Los_Angeles"]})
+
+    def test_hover_missing_or_hidden_never_substitutes_an_amount(self):
+        with patch.object(self.account.api, "panel", return_value={"total_cost": 42, "total_tokens": False}) as get:
+            self.assertIsNone(hover_metric(self.account, "hide"))
+            get.assert_not_called()
+            for metric in ("today", "month", "requests", "tokens", "forecast"):
+                self.assertIsNone(hover_metric(self.account, metric))
 
     def test_calendar_dates_actual_costs_and_account_forecast(self):
         seen = []

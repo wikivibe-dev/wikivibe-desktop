@@ -119,7 +119,7 @@ class SpeedPanel(Gtk.Box):
             elif not store.models:
                 messages.append(tr("The public model catalog is empty."))
             elif not store.selected:
-                messages.append(tr("Select models to show in the widget tooltip."))
+                messages.append(tr("Select models to show on hover."))
             self._render_rows(now)
         self.status.set_text("\n".join(messages))
         self.status.set_visible(bool(messages))

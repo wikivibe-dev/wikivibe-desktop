@@ -24,6 +24,8 @@ def account_css(theme):
         @define-color wv_brand_hover #203bc9;
         @define-color wv_on_brand #ffffff;
         @define-color wv_link {link};
+        window.hover-card {{ border: 1px solid mix({surface}, {ink}, 0.28); }}
+        .hover-card .metric {{ font-size: 11pt; font-weight: bold; }}
         window.account, .account *, .edge * {{ transition: none; }}
         window.account, .account notebook, .account viewport, .account flowbox,
         .account notebook header, .account notebook stack, .account headerbar,
@@ -111,13 +113,20 @@ class Dashboard(Gtk.Box):
         self.columns = choices(['1', '2', '3', '4', '5'])
         self.columns.set_active(4)
         self.compact = Gtk.CheckButton(label=tr('Compact widget'))
+        self.hover_metric = Gtk.ComboBoxText()
+        for key, title in [('today', 'Expenses today'), ('month', 'Expenses this month'),
+                           ('requests', 'Requests today'), ('tokens', 'Tokens today'),
+                           ('forecast', 'Balance forecast'), ('hide', 'Hide')]:
+            self.hover_metric.append(key, tr(title))
+        self.hover_metric.set_active(0)
         self.settings = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin=16, spacing=8)
         self.language = Gtk.ComboBoxText()
         for code, name in [('auto', tr('System')), ('ru', 'Русский'), ('en', 'English'), ('zh', '简体中文')]:
             self.language.append(code, name)
         self.language.set_active_id(preference(desktop.home))
         self.language.connect('changed', self.save_language)
-        for caption, widget in [('Language', self.language), ('Theme', self.theme), ('Maximum columns', self.columns)]:
+        for caption, widget in [('Language', self.language), ('Theme', self.theme),
+                                ('Maximum columns', self.columns), ('On hover', self.hover_metric)]:
             line = Gtk.Box(spacing=10)
             line.add(Gtk.Label(label=tr(caption)))
             line.add(widget)
@@ -144,14 +153,14 @@ class Dashboard(Gtk.Box):
         except (OSError, ValueError):
             prefs = {}
         if isinstance(prefs, dict):
-            for combo, name in [(self.theme, 'theme'), (self.columns, 'columns')]:
+            for combo, name in [(self.theme, 'theme'), (self.columns, 'columns'), (self.hover_metric, 'hover_metric')]:
                 if isinstance(prefs.get(name), str):
                     combo.set_active_id(prefs[name])
             self.compact.set_active(prefs.get('compact') is True)
             if isinstance(prefs.get('hidden'), list):
                 for name, toggle in self.visible_cards.items():
                     toggle.set_active(name not in prefs['hidden'])
-        for combo in (self.theme, self.columns):
+        for combo in (self.theme, self.columns, self.hover_metric):
             combo.connect('changed', self.configure)
         for toggle in [self.compact, *self.visible_cards.values()]:
             toggle.connect('toggled', self.configure)
@@ -200,7 +209,8 @@ class Dashboard(Gtk.Box):
             try:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
                 self.path.write_text(json.dumps(dict(theme=theme, columns=self.columns.get_active_id(),
-                                                     compact=compact, hidden=hidden)))
+                                                     compact=compact, hidden=hidden,
+                                                     hover_metric=self.hover_metric.get_active_id())))
             except OSError:
                 self.desktop.status.set_text(tr('Could not save settings.'))
 

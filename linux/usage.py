@@ -68,6 +68,45 @@ def _series(rows, label):
     return pairs
 
 
+def _get(account, session, zone, path, first, last, **filters):
+    query = urlencode({"start_date": first.isoformat(), "end_date": last.isoformat(),
+                       "timezone": str(zone), **filters})
+    try:
+        return account.api.panel("usage/" + path + "?" + query, session=session)
+    except Unauthorized:
+        raise  # Retry the whole report, not just the failed request.
+    except ClientError:
+        return {}  # Older servers may support only some of the panels.
+    finally:
+        if account.current is not session:
+            raise ClientError(tr("The WikiVibe session changed. Refresh the report."))
+
+
+def _forecast(wallet, totals):
+    cost = _amount(totals.get("total_actual_cost"))
+    if wallet is not None and cost is not None and cost > 0:
+        return _amount(max(0, wallet.regular) / cost * 7)
+
+
+def hover_metric(account, metric):
+    """Fetch only the selected account-wide total; never load report charts on hover."""
+    if metric not in ("today", "month", "requests", "tokens", "forecast") or account.wallet is None:
+        return None
+    zone = _local_zone()
+    today = datetime.now(zone).date()
+    first = last = today
+    if metric == "month":
+        first = today.replace(day=1)
+    elif metric == "forecast":
+        first, last = today - timedelta(days=7), today - timedelta(days=1)
+    totals = account.authorized(lambda session: _get(account, session, zone, "stats", first, last))
+    if metric == "forecast":
+        return _forecast(account.wallet, totals)
+    if metric in ("requests", "tokens"):
+        return _count(totals.get("total_" + metric))
+    return _amount(totals.get("total_actual_cost"))
+
+
 def report(account, start: date, end: date, key_id=None):
     """Return actual spending, counts, charts and fractional days of regular balance.
 
@@ -84,17 +123,7 @@ def report(account, start: date, end: date, key_id=None):
 
     def load(session):
         def get(path, first=start, last=end, **filters):
-            query = urlencode({"start_date": first.isoformat(), "end_date": last.isoformat(),
-                               "timezone": str(zone), **filters})
-            try:
-                return account.api.panel("usage/" + path + "?" + query, session=session)
-            except Unauthorized:
-                raise  # Retry the whole report, not just the failed request.
-            except ClientError:
-                return {}  # Older servers may support only some of the panels.
-            finally:
-                if account.current is not session:
-                    raise ClientError(tr("The WikiVibe session changed. Refresh the report."))
+            return _get(account, session, zone, path, first, last, **filters)
 
         trend = models = None
         if key_id is None:
@@ -108,9 +137,7 @@ def report(account, start: date, end: date, key_id=None):
         wallet = account.wallet
         if wallet is not None:
             baseline = totals if key_id is None and (start, end) == week else get("stats", *week)
-            cost = _amount(baseline.get("total_actual_cost"))
-            if cost is not None and cost > 0:
-                forecast = _amount(max(0, wallet.regular) / cost * 7)
+            forecast = _forecast(wallet, baseline)
 
         return {"cost": _amount(totals.get("total_actual_cost")),
                 "requests": _count(totals.get("total_requests")),

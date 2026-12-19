@@ -17,6 +17,9 @@ from session import AccountSession, SecretStore
 from dashboard import Dashboard
 from speed_ui import SpeedPanel
 import updates
+import installer
+from hover import Hover
+from widget import WidgetSettings
 
 RESOURCES = Path(__file__).resolve().parent
 CSS = b"""
@@ -80,11 +83,15 @@ class Desktop(Gtk.Application):
         style.load_from_data(CSS)
         Gtk.StyleContext.add_provider_for_screen(screen, style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         Gtk.Window.set_default_icon_from_file(str(RESOURCES / "wikivibe.png"))
+        self.widget = WidgetSettings(self.home)
         self.build_edge(screen)
         self.build_account()
+        self.widget.attach(self)
         self.sync()
         self.start(self.account.restore, tr("Restoring session..."))
-        GLib.timeout_add_seconds(120, self.poll)
+        self.poll_timer = None
+        self.window.connect('notify::visible', self.schedule_poll)
+        self.schedule_poll()
 
     def build_edge(self, screen):
         self.edge = Gtk.ApplicationWindow(application=self, title="WikiVibe Widget")
@@ -118,7 +125,7 @@ class Desktop(Gtk.Application):
         self.edge_button = button
         self.edge_press = None
         self.edge_dragging = False
-        self.edge_position = None
+        self.edge_position = self.widget.position
         button.add_events(Gdk.EventMask.BUTTON1_MOTION_MASK)
         button.connect('event', self.edge_event)
         self.wayland = 'Wayland' in type(screen.get_display()).__name__
@@ -152,6 +159,9 @@ class Desktop(Gtk.Application):
             self.edge_press = None
             if not self.edge_dragging:
                 button.clicked()
+            elif not self.wayland:
+                self.widget.position = self.edge_position
+                self.widget.save()
             return True
         if event.type != Gdk.EventType.MOTION_NOTIFY or not event.state & Gdk.ModifierType.BUTTON1_MASK:
             return False
@@ -204,9 +214,12 @@ class Desktop(Gtk.Application):
         pages.append_page(body, label(tr('Account')))
         self.dashboard = Dashboard(self)
         pages.append_page(self.dashboard, label(tr('Statistics')))
-        speeds = SpeedPanel(self.home, lambda text: self.edge_button.set_tooltip_text(text or tr('Open WikiVibe account')))
+        self.hover = Hover(self)
+        speeds = SpeedPanel(self.home, self.hover.set_speed)
         pages.append_page(speeds, label(tr('Model speed')))
-        pages.append_page(self.dashboard.settings, label(tr('Appearance')))
+        appearance = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        appearance.add(self.dashboard.settings)
+        pages.append_page(appearance, label(tr('Appearance')))
         updates.install(self, header)
         account_row = row()
         self.name = label(tr("Signed out"), css="name")
@@ -262,6 +275,7 @@ class Desktop(Gtk.Application):
         self.restore_button = action(tr("Preview restore"), lambda _: self.preview_agents(True))
         for button in (self.model_button, self.preview_button, self.restore_button):
             buttons.pack_start(button, False, False, 0)
+        self.install_button = installer.install_controls(self, buttons)
         body.pack_start(buttons, False, False, 0)
         self.compatibility = label()
         self.compatibility.set_line_wrap(True)
@@ -332,6 +346,8 @@ class Desktop(Gtk.Application):
                 self.status.set_text("")
             if done is not None:
                 done(result)
+        if not self.busy:
+            self.hover.sync()
         return False
 
     def sync(self):
@@ -372,6 +388,7 @@ class Desktop(Gtk.Application):
         self.auth_button.set_sensitive(ready or self.cancel is not None and not self.cancel.is_set())
         self.quit_button.set_sensitive(ready or self.cancel is not None)
         self.refresh_button.set_sensitive(ready)
+        self.install_button.set_sensitive(ready)
         self.load_keys.set_sensitive(ready and self.account.name is not None)
         self.dashboard.set_sensitive(ready and self.account.name is not None)
         self.key.set_sensitive(ready and bool(self.keys))
@@ -392,6 +409,12 @@ class Desktop(Gtk.Application):
         work = self.account.refresh_view if self.account.current else self.account.restore
         self.start(work, tr("Refreshing account..."), done=self.dashboard.schedule, quiet=quiet)
 
+    def schedule_poll(self, *_):
+        if self.poll_timer is not None:
+            GLib.source_remove(self.poll_timer)
+        interval = 15 if self.window.get_visible() else 60
+        self.poll_timer = GLib.timeout_add_seconds(interval, self.poll)
+
     def poll(self):
         if not self.busy and not self.confirmation_open and self.account.current:
             self.reload(quiet=True)
@@ -411,6 +434,7 @@ class Desktop(Gtk.Application):
             self.cancel.set()
             self.sync_controls()
         elif self.account.current:
+            self.hover.clear()
             self.start(self.account.sign_out, tr("Signing out..."))
         else:
             cancelled = threading.Event()
