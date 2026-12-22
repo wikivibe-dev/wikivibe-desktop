@@ -8,8 +8,8 @@
 
 | Платформа · Platform · 平台 | Скачать · Download · 下载 | Установка · Install · 安装 |
 | --- | --- | --- |
-| macOS 15+ · Apple Silicon / Intel | [DMG · Preview 35](https://github.com/wikivibe-dev/wikivibe-desktop/releases/download/v0.1.0-preview.35/WikiVibe-preview35.dmg) | [macOS](#установка-на-macos) |
-| Linux amd64 · X11 / Wayland | [.deb](https://github.com/wikivibe-dev/wikivibe-desktop/releases/download/linux-v0.1.0-preview.7/wikivibe-linux_0.1.0.preview.7_amd64.deb) · [AppImage](https://github.com/wikivibe-dev/wikivibe-desktop/releases/download/linux-v0.1.0-preview.7/wikivibe-linux_0.1.0.preview.7_amd64.AppImage) · Preview 7 | [Linux](linux/README.md#установка) |
+| macOS 15+ · Apple Silicon / Intel | [DMG · Preview 36](https://github.com/wikivibe-dev/wikivibe-desktop/releases/download/v0.1.0-preview.36/WikiVibe-preview36.dmg) | [macOS](#установка-на-macos) |
+| Linux amd64 · X11 / Wayland | [.deb](https://github.com/wikivibe-dev/wikivibe-desktop/releases/download/linux-v0.1.0-preview.9/wikivibe-linux_0.1.0.preview.9_amd64.deb) · [AppImage](https://github.com/wikivibe-dev/wikivibe-desktop/releases/download/linux-v0.1.0-preview.9/wikivibe-linux_0.1.0.preview.9_amd64.AppImage) · Preview 9 | [Linux](linux/README.md#установка) |
 
 [Все версии и SHA-256](https://github.com/wikivibe-dev/wikivibe-desktop/releases) · [История изменений](CHANGELOG.md) · [Разработка](CONTRIBUTING.md) · [Безопасность](SECURITY.md) · [MIT](LICENSE)
 
@@ -17,7 +17,7 @@
 
 ### Установка на macOS
 
-Откройте DMG и перетащите WikiVibe в «Программы». Сборка подписана локально и не прошла нотариальную проверку Apple. Перед первым запуском сверьте SHA-256 с [данными релиза](https://github.com/wikivibe-dev/wikivibe-desktop/releases/tag/v0.1.0-preview.35). Для обновления установленной версии выберите «Проверить обновления» в меню WikiVibe.
+Откройте DMG и перетащите WikiVibe в «Программы». Сборка подписана локально и не прошла нотариальную проверку Apple. Перед первым запуском сверьте SHA-256 с [данными релиза](https://github.com/wikivibe-dev/wikivibe-desktop/releases/tag/v0.1.0-preview.36). Для обновления установленной версии выберите «Проверить обновления» в меню WikiVibe.
 
 ### Установка на Linux
 
@@ -204,11 +204,11 @@ WikiVibe Desktop tracks your balance, requests and model costs on macOS and Linu
 
 ### Install on macOS
 
-Download the [universal DMG for macOS 15+](https://github.com/wikivibe-dev/wikivibe-desktop/releases/tag/v0.1.0-preview.35) and drag WikiVibe to Applications. This preview uses an ad hoc signature and has not been notarized by Apple. Verify the SHA-256 on the release page before opening it. For future updates, choose Check for updates in the WikiVibe menu.
+Download the [universal DMG for macOS 15+](https://github.com/wikivibe-dev/wikivibe-desktop/releases/tag/v0.1.0-preview.36) and drag WikiVibe to Applications. This preview uses an ad hoc signature and has not been notarized by Apple. Verify the SHA-256 on the release page before opening it. For future updates, choose Check for updates in the WikiVibe menu.
 
 ### Install on Linux
 
-Download the [amd64 packages](https://github.com/wikivibe-dev/wikivibe-desktop/releases/tag/linux-v0.1.0-preview.7) for X11 or Wayland. Install the `.deb` on Debian or Ubuntu, or make the AppImage executable and run it directly. You need Python 3, GTK 3 and an unlocked Secret Service keyring for sign-in. See the [Linux guide](linux/README.md) for commands and updates.
+Download the [amd64 packages](https://github.com/wikivibe-dev/wikivibe-desktop/releases/tag/linux-v0.1.0-preview.9) for X11 or Wayland. Install the `.deb` on Debian or Ubuntu, or make the AppImage executable and run it directly. You need Python 3, GTK 3 and an unlocked Secret Service keyring for sign-in. See the [Linux guide](linux/README.md) for commands and updates.
 
 ### First launch
 
@@ -388,11 +388,11 @@ WikiVibe Desktop 支持 macOS 和 Linux。你可以在桌面小组件中查看�
 
 ### 在 macOS 上安装
 
-下载[适用于 macOS 15 及以上版本的通用 DMG](https://github.com/wikivibe-dev/wikivibe-desktop/releases/tag/v0.1.0-preview.35)，将 WikiVibe 拖入“应用程序”。预览版采用临时签名，未经 Apple 公证。首次打开前，请核对发布页上的 SHA-256。以后可在 WikiVibe 菜单中选择“检查更新”。
+下载[适用于 macOS 15 及以上版本的通用 DMG](https://github.com/wikivibe-dev/wikivibe-desktop/releases/tag/v0.1.0-preview.36)，将 WikiVibe 拖入“应用程序”。预览版采用临时签名，未经 Apple 公证。首次打开前，请核对发布页上的 SHA-256。以后可在 WikiVibe 菜单中选择“检查更新”。
 
 ### 在 Linux 上安装
 
-下载[适用于 X11 和 Wayland 的 amd64 安装包](https://github.com/wikivibe-dev/wikivibe-desktop/releases/tag/linux-v0.1.0-preview.7)。Debian 和 Ubuntu 用户可安装 `.deb`，也可给 AppImage 添加执行权限后直接运行。需要 Python 3、GTK 3 和已解锁的 Secret Service 密钥环。安装命令和更新步骤见 [Linux 指南](linux/README.md)。
+下载[适用于 X11 和 Wayland 的 amd64 安装包](https://github.com/wikivibe-dev/wikivibe-desktop/releases/tag/linux-v0.1.0-preview.9)。Debian 和 Ubuntu 用户可安装 `.deb`，也可给 AppImage 添加执行权限后直接运行。需要 Python 3、GTK 3 和已解锁的 Secret Service 密钥环。安装命令和更新步骤见 [Linux 指南](linux/README.md)。
 
 ### 首次启动
 
