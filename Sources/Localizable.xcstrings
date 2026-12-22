@@ -1,6 +1,14 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Informer": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Информер"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"菜单栏"}}}},
+    "Speed": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Скорость"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"速度"}}}},
+    "Agents": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Агенты"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"助手"}}}},
+    "Updates": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Обновления"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"更新"}}}},
+    "Check-in": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Чекин"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"签到"}}}},
+    "Search settings": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Поиск настроек"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"搜索设置"}}}},
+    "Menu bar only": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Только информер"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"仅菜单栏"}}}},
+    "Open statistics window": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Открыть окно статистики"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"打开统计窗口"}}}},
     "Check-in rewards": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Награды за чекины"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"累计签到奖励"}}}},
     "Daily check-in": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Ежедневный чекин"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"每日签到"}}}},
     "Available today": {"extractionState":"manual","localizations":{"ru":{"stringUnit":{"state":"translated","value":"Доступен"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"今日可签到"}}}},

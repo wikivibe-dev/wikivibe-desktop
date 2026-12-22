@@ -67,10 +67,12 @@ struct WikiVibeAccountView: View {
     @State private var browserOpenFailed = false
     @State private var isCustomizing = false
     @State private var editingInformer = false
+    private let panel: InformerPanelContext?
 
     @MainActor
     init(auth: WikiVibeAuthCoordinator, preferences: Preferences, performance: WikiVibePerformanceStore,
-         keys: WikiVibeKeysController? = nil, updater: Updater? = nil) {
+         keys: WikiVibeKeysController? = nil, updater: Updater? = nil, panel: InformerPanelContext? = nil) {
+        self.panel = panel
         self.auth = auth
         self.preferences = preferences
         self.performance = performance
@@ -90,6 +92,85 @@ struct WikiVibeAccountView: View {
     }
 
     var body: some View {
+        if let panel {
+            InformerPanel(context: panel, auth: auth, readings: panel.readings) { selection in
+                panelContent(selection, panel: panel)
+            }
+            .id(preferences.language)
+            .onChange(of: auth.account?.id) { keys.clear() }
+            .onDisappear { keys.clear() }
+        } else {
+            dashboard
+        }
+    }
+
+    @ViewBuilder
+    private func panelContent(_ selection: InformerTab, panel: InformerPanelContext) -> some View {
+        switch selection {
+        case .widget:
+            WidgetPreview(preferences: preferences, readings: panel.readings)
+            widgetControls
+            Toggle(L10n.t("Open account window at launch"), isOn: $preferences.informer.openAtLaunch)
+                .toggleStyle(.switch)
+            HStack {
+                Button(preferences.notchVisibility == .hidden ? L10n.t("Show widget") : L10n.t("Hide widget")) {
+                    preferences.setWidgetShown(preferences.notchVisibility == .hidden)
+                }
+                Spacer()
+                Button(L10n.t("Menu bar only")) {
+                    preferences.setWidgetShown(false)
+                    preferences.informer.openAtLaunch = false
+                    panel.readings.selection = .informer
+                }
+            }
+        case .informer:
+            InformerMenu(preferences: preferences, readings: panel.readings, performance: performance,
+                         showBonus: auth.wallet?.visibleBonus != nil)
+        case .speed:
+            performanceControls
+        case .statistics:
+            Button(L10n.t("Open statistics window")) { panel.openWindow(.statistics) }
+            if let account = auth.account {
+                let cards = layout.visibleCards.filter { $0.tab == .statistics }
+                if cards.isEmpty {
+                    Button(L10n.t("Customize window")) { panel.readings.selection = .appearance }
+                } else {
+                    UsageDashboard(auth: auth, keys: keys, cards: cards, columns: 1, spacing: layout.density.spacing) { card, content in
+                        cardView(card) { content }
+                    }
+                    .id(account.id)
+                    .task(id: account.id) {
+                        if cards.contains(.keyCosts), !keys.hasLoaded { await keys.load(auth: auth) }
+                    }
+                }
+            } else {
+                accountSection
+            }
+        case .agents:
+            if let account = auth.account {
+                WikiVibeAPIKeysView(auth: auth, model: keys)
+                    .task(id: account.id) { if !keys.hasLoaded { await keys.load(auth: auth) } }
+                if !keys.models.isEmpty { WikiVibeModelContextsView(model: keys) }
+            } else {
+                accountSection
+            }
+        case .account:
+            accountSection
+            Divider()
+            walletSection
+        case .appearance:
+            appearanceControls
+            Picker(L10n.t("Customize window"), selection: $preferences.dashboardTab) {
+                ForEach(DashboardTab.allCases, id: \.self) { tab in Text(tab.title).tag(tab) }
+            }.pickerStyle(.segmented)
+            cardLayoutControls
+            Button(L10n.t("Reset window layout")) { preferences.accountWindowLayout = AccountWindowLayout() }
+        case .updates:
+            WikiVibeUpdatesView(updater: updater)
+        }
+    }
+
+    private var dashboard: some View {
         GeometryReader { geometry in
             let width = max(0, geometry.size.width - layout.density.padding * 2)
             let sections = self.sections
@@ -393,7 +474,7 @@ struct WikiVibeAccountView: View {
         .accessibilityLabel(L10n.t("Open the website"))
     }
 
-    private var widgetControls: some View {
+    private var appearanceControls: some View {
         VStack(alignment: .leading, spacing: 8) {
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
                 formRow(L10n.t("Theme")) {
@@ -406,6 +487,14 @@ struct WikiVibeAccountView: View {
                                         options: [.system, .english, .russian, .simplifiedChinese],
                                         identifier: "account.language", title: \.title)
                 }
+            }
+            Text(preferences.appTheme.explanation)
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var widgetControls: some View {
+        Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
                 formRow(L10n.t("Screen edge")) {
                     AetherSelectionMenu(L10n.t("Screen edge"), selection: $preferences.notchEdge,
                                         options: NotchEdge.allCases, title: \.title)
@@ -423,11 +512,6 @@ struct WikiVibeAccountView: View {
                     AetherSelectionMenu(L10n.t("Visibility"), selection: $preferences.notchVisibility,
                                         options: NotchVisibility.allCases, title: \.title)
                 }
-            }
-            Text(preferences.appTheme.explanation)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -527,6 +611,7 @@ struct WikiVibeAccountView: View {
                     } label: {
                         Label(L10n.t("Menu bar"), systemImage: "menubar.rectangle")
                     }
+                    appearanceControls
                     widgetControls
                     if !layout.isVisible(.speed) {
                         DisclosureGroup(L10n.t("Model speed in hover card")) {
