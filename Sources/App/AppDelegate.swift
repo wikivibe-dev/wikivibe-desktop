@@ -4,10 +4,10 @@ import SwiftUI
 
 /// Account and public gateway statistics only; no agent or credential discovery.
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
-    private let menuReadings = InformerValues()
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopoverDelegate {
+    let menuReadings = InformerValues()
     private var menuOpen = false
-    private var menuConfiguration: (language: AppLanguage, hidden: Bool, bonus: Bool)?
+    let informerPopover = NSPopover()
     private var fleet: NotchFleet?
     private var preferences: Preferences?
     private(set) var accountWindow: NSWindow?
@@ -201,19 +201,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         fleet.apply(surfaceStyle: preferences.notchSurfaceStyle)
         fleet.apply(appTheme: preferences.appTheme)
         accountWindow?.appearance = preferences.appTheme.windowAppearance
+        informerPopover.appearance = preferences.appTheme.windowAppearance
         fleet.apply(accentColor: preferences.accentColor)
         fleet.apply(foldsForFullScreen: preferences.foldsForFullScreen)
     }
 
-    func menuWillOpen(_ menu: NSMenu) {
+    @objc private func toggleInformer(_ button: NSStatusBarButton) {
+        if informerPopover.isShown {
+            informerPopover.performClose(nil)
+            return
+        }
+        guard let preferences else { return }
+        let available = button.window?.screen?.visibleFrame.height ?? 720
+        let panel = InformerPanelContext(
+            readings: menuReadings, height: min(652, max(300, available - 38)),
+            close: { [weak self] in self?.informerPopover.performClose(nil) },
+            openWindow: { [weak self] tab in
+                self?.informerPopover.close()
+                preferences.dashboardTab = tab
+                DispatchQueue.main.async { [weak self] in self?.openSettings() }
+            },
+            refresh: { [weak self] in self?.refreshReadings() },
+            topUp: { [weak self] in self?.openTopUp() }
+        )
+        informerPopover.delegate = self
+        informerPopover.behavior = .transient
+        informerPopover.animates = false
+        informerPopover.contentViewController = NSHostingController(rootView: WikiVibeAccountView(
+            auth: auth, preferences: preferences, performance: performance, updater: updater, panel: panel))
         menuOpen = true
         auth.refreshCheckIn()
         updateLocalizedSurface()
+        NSApp.activate(ignoringOtherApps: true)
+        informerPopover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        guard informerPopover.isShown else {
+            menuOpen = false
+            informerPopover.contentViewController = nil
+            updateLocalizedSurface()
+            return
+        }
+        informerPopover.contentViewController?.view.window?.makeKey()
     }
 
-    func menuDidClose(_ menu: NSMenu) {
+    func popoverDidClose(_ notification: Notification) {
+        informerPopover.contentViewController = nil
         menuOpen = false
-        DispatchQueue.main.async { [weak self] in self?.updateLocalizedSurface() }
+        updateLocalizedSurface()
     }
 
     private func installMenu() {
@@ -259,48 +292,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             all.showLabels = true
             let values = all.readings(wallet: auth.wallet, spending: auth.spending, month: monthRange.cost,
                                       week: weekRange.cost, speed: speed, checkIn: auth.checkIn)
-            menuReadings.checkIn = auth.checkIn
             menuReadings.values = Dictionary(uniqueKeysWithValues: zip(all.metrics, values.map(\.value)))
             return
         }
         if !menuReadings.values.isEmpty {
             menuReadings.values = [:]
-            menuReadings.checkIn = CheckIn()
         }
-        let hidden = preferences.notchVisibility == .hidden
-        guard menuConfiguration?.language != preferences.language || menuConfiguration?.hidden != hidden || menuConfiguration?.bonus != bonus else { return }
-        menuConfiguration = (preferences.language, hidden, bonus)
-        let menu = NSMenu()
-        func add(_ title: String, _ action: Selector? = nil, key: String = "") {
-            let entry = NSMenuItem(title: title, action: action, keyEquivalent: key)
-            entry.target = self
-            menu.addItem(entry)
+        if statusItem == nil {
+            item.button?.target = self
+            item.button?.action = #selector(toggleInformer(_:))
+            statusItem = item
         }
-        menu.delegate = self
-        let panel = NSHostingView(rootView: InformerMenu(preferences: preferences, readings: menuReadings, showBonus: bonus))
-        panel.setFrameSize(panel.fittingSize)
-        let controls = NSMenuItem()
-        controls.view = panel
-        menu.addItem(controls)
-        menu.addItem(.separator())
-        add(L10n.t("Open account"), #selector(showAccount), key: ",")
-        add(L10n.t("Statistics"), #selector(showStatistics))
-        add(hidden ? L10n.t("Show widget") : L10n.t("Hide widget"), #selector(toggleWidget))
-        add(L10n.t("Refresh"), #selector(refreshReadings))
-        add(L10n.t("Top up"), #selector(openTopUp))
-        menu.addItem(.separator())
-        add(L10n.t("Check for updates…"), #selector(checkForUpdates))
-        menu.addItem(.separator())
-        add(L10n.t("Quit WikiVibe"), #selector(quit), key: "q")
-        item.menu = menu
-        statusItem = item
-    }
-
-    @objc private func checkForUpdates() {
-        preferences?.dashboardTab = .account
-        preferences?.accountWindowLayout.setVisible(true, for: .updates)
-        openSettings()
-        updater.checkNow()
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -338,17 +340,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    @objc private func toggleWidget() {
-        guard let preferences else { return }
-        preferences.setWidgetShown(preferences.notchVisibility == .hidden)
-    }
-
-    @objc private func showStatistics() {
-        preferences?.dashboardTab = .statistics
-        openSettings()
-    }
-
-    @objc private func refreshReadings() {
+    private func refreshReadings() {
         auth.refreshCheckIn(force: true)
         Task { await auth.loadWallet() }
         Task { await performance.refresh(forceCatalog: true) }
@@ -370,6 +362,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func applicationWillTerminate(_ notification: Notification) {
         cancellables.removeAll()
+        informerPopover.close()
         // Best effort: a sign-in still waiting owns a listening socket, and the
         // OS reclaims it when the process exits either way. Closing it here is
         // what lets the wait end cleanly if termination is not immediate.
@@ -381,9 +374,4 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
     }
 
-    @objc private func showAccount() {
-        preferences?.dashboardTab = .account
-        openSettings()
-    }
-    @objc private func quit() { NSApp.terminate(nil) }
 }
