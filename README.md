@@ -4,16 +4,21 @@
 
 [Русский](#русский) · [English](#english) · [简体中文](#简体中文)
 
-Баланс WikiVibe, расходы на модели и настройка ИИ-агентов на macOS и Linux. Следите за расходами в виджете, открывайте отчёты по дням и ключам и выбирайте модели для своих инструментов.
+Баланс WikiVibe, расходы на модели и настройка ИИ-агентов на macOS, Linux и Windows. Следите за расходами в виджете, открывайте отчёты по дням и ключам и выбирайте модели для своих инструментов.
 
 | Платформа · Platform · 平台 | Скачать · Download · 下载 | Установка · Install · 安装 |
 | --- | --- | --- |
 | macOS 15+ · Apple Silicon / Intel | [DMG · Preview 35](https://github.com/wikivibe-dev/wikivibe-desktop/releases/download/v0.1.0-preview.35/WikiVibe-preview35.dmg) | [macOS](#установка-на-macos) |
 | Linux amd64 · X11 / Wayland | [.deb](https://github.com/wikivibe-dev/wikivibe-desktop/releases/download/linux-v0.1.0-preview.7/wikivibe-linux_0.1.0.preview.7_amd64.deb) · [AppImage](https://github.com/wikivibe-dev/wikivibe-desktop/releases/download/linux-v0.1.0-preview.7/wikivibe-linux_0.1.0.preview.7_amd64.AppImage) · Preview 7 | [Linux](linux/README.md#установка) |
+| Windows 11 x64 | [Из исходников · Source build · 源码构建](windows/README.md#build) | [Windows](windows/README.md) |
 
 [Все версии и SHA-256](https://github.com/wikivibe-dev/wikivibe-desktop/releases) · [История изменений](CHANGELOG.md) · [Разработка](CONTRIBUTING.md) · [Безопасность](SECURITY.md) · [MIT](LICENSE)
 
 ## Русский
+
+### Windows 11 x64
+
+[Собери и запусти клиент](windows/README.md). Нажми на виджет, чтобы открыть аккаунт, статистику, модели и настройки. Крестик закрывает окно и освобождает WebView2, а виджет остаётся на экране. Для полного выхода используй меню значка WikiVibe в трее.
 
 ### Установка на macOS
 
@@ -200,7 +205,11 @@ make test
 
 ## English
 
-WikiVibe Desktop tracks your balance, requests and model costs on macOS and Linux. Use the widget for a quick look, open detailed reports by day or API key, and configure coding agents with your preferred models.
+WikiVibe Desktop tracks your balance, requests and model costs on macOS, Linux and Windows. Use the widget for a quick look, open detailed reports by day or API key, and configure coding agents with your preferred models.
+
+### Windows 11 x64
+
+[Build and run the Windows client](windows/README.md#build). Click the native widget to open your account, reports, models and preferences. Closing the window releases WebView2 and leaves the widget running. Quit from the notification area to stop the app.
 
 ### Install on macOS
 
@@ -384,7 +393,11 @@ The WikiVibe icon came from a 256×256 local reference image. Larger app-icon si
 
 ## 简体中文
 
-WikiVibe Desktop 支持 macOS 和 Linux。你可以在桌面小组件中查看余额，按日期、模型或 API 密钥查看用量和费用，并为编程助手选择模型。
+WikiVibe Desktop 支持 macOS、Linux 和 Windows。你可以在桌面小组件中查看余额，按日期、模型或 API 密钥查看用量和费用，并为编程助手选择模型。
+
+### Windows 11 x64
+
+[构建并运行 Windows 客户端](windows/README.md#build)。点击原生小组件以打开账户、统计、模型和设置。关闭窗口会释放 WebView2，小组件仍在后台运行。要完全退出，请使用系统托盘菜单。
 
 ### 在 macOS 上安装
 
@@ -567,4 +580,4 @@ WikiVibe 图标来自一张 256×256 的本地参考图。较大尺寸是放大�
 
 [Правила для разработчиков и ИИ](CONTRIBUTING.md) · [Контракт проекта](specs/README.md) · [Общий порядок работы WikiVibe](https://github.com/wikivibe-dev/.github/blob/main/CONTRIBUTING.md)
 
-[macOS](CONTRIBUTING.md#english) · [Linux](linux/README.md#сборка) · [API](BACKEND_CONTRACTS.md)
+[macOS](CONTRIBUTING.md#english) · [Linux](linux/README.md#сборка) · [Windows](windows/README.md#build) · [API](BACKEND_CONTRACTS.md)

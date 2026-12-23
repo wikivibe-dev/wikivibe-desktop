@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-{{NONCE}}'; style-src 'nonce-{{NONCE}}'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WikiVibe Desktop</title>
+  <style nonce="{{NONCE}}">{{CSS}}</style>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v9a2 2 0 0 1-2 2h-4v-8H9v8H5a2 2 0 0 1-2-2Z"/></symbol>
+    <symbol id="i-report" viewBox="0 0 24 24"><path d="M3 3v15a2 2 0 0 0 2 2h16M8 15v-4m6 4V4m6 11V8"/></symbol>
+    <symbol id="i-speed" viewBox="0 0 24 24"><path d="M4 19a10 10 0 1 1 16 0Zm8-5 5-6M5 11l1 .5M12 5v1"/><circle cx="12" cy="14" r="1.5"/></symbol>
+    <symbol id="i-agents" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M12 3v3M8 11v3m8-3v3M1 11v3m22-3v3"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m9 4 .8-2h4.4l.8 2 2 1.2 2.2-.3 2.2 3.8-1.5 1.8v3l1.5 1.8-2.2 3.8-2.2-.3-2 1.2-.8 2H9.8L9 20l-2-1.2-2.2.3-2.2-3.8 1.5-1.8v-3L2.6 8.7l2.2-3.8 2.2.3Z"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.4" ry="10"/><path d="M2 12h20"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6L10 14m0-9H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M11 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6m-2-8h12m-5-5 5 5-5 5"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 5v6h-6m6 0a8.5 8.5 0 1 0-1.8 6.5"/></symbol>
+    <symbol id="i-add" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  </svg>
+
+  <div id="notice" class="row between warning" role="alert" hidden>
+    <span id="noticeText"></span>
+    <button id="dismiss" class="ghost icon" data-label="close"><svg><use href="#i-close"/></svg></button>
+  </div>
+
+  <section id="welcome" aria-labelledby="welcomeTitle">
+    <div class="welcomeEntry">
+      <div class="intro">
+        <header class="row">
+          <img id="logo" src="{{ICON}}" width="56" height="56" alt="">
+          <h1 id="welcomeTitle" tabindex="-1">WikiVibe</h1>
+        </header>
+        <p id="welcomeText" role="status"></p>
+        <button id="auth" class="primary" hidden><span id="authText"></span><svg id="authIcon"><use href="#i-external"/></svg></button>
+        <button id="retry" class="primary" data-i18n="retry" hidden></button>
+        <p id="authError" class="error" role="alert"></p>
+        <label id="guestLanguage" class="row" hidden>
+          <svg><use href="#i-globe"/></svg><select data-setting="lang" data-label="language"></select>
+        </label>
+      </div>
+    </div>
+    <footer id="guestTools" hidden>
+      <div class="shortcuts">
+        <div class="panel list">
+          <button class="ghost" data-page="speed">
+            <svg><use href="#i-speed"/></svg>
+            <span><strong data-i18n="speed"></strong><span class="muted" data-i18n="guestSpeedHint"></span></span>
+            <svg><use href="#i-arrow"/></svg>
+          </button>
+          <button class="ghost" data-page="settings">
+            <svg><use href="#i-settings"/></svg>
+            <span><strong data-i18n="settings"></strong><span class="muted" data-i18n="guestSettingsHint"></span></span>
+            <svg><use href="#i-arrow"/></svg>
+          </button>
+        </div>
+        <button class="ghost link" data-op="website"><span data-i18n="website"></span><svg><use href="#i-external"/></svg></button>
+      </div>
+    </footer>
+  </section>
+
+  <div id="shell" hidden>
+    <aside>
+      <div class="brand row"><img id="railLogo" width="32" height="32" alt=""><strong>WikiVibe</strong></div>
+      <nav data-label="navigation">
+        <button data-page="account" data-label="account"><svg><use href="#i-home"/></svg><span id="homeLabel"></span></button>
+        <button data-page="report" data-label="report" data-private><svg><use href="#i-report"/></svg><span data-i18n="report"></span></button>
+        <button data-page="speed" data-label="speed"><svg><use href="#i-speed"/></svg><span data-i18n="speed"></span></button>
+        <button data-page="agents" data-label="agents" data-private><svg><use href="#i-agents"/></svg><span data-i18n="agents"></span></button>
+        <button data-page="settings" data-label="settings"><svg><use href="#i-settings"/></svg><span data-i18n="settings"></span></button>
+        <div class="navFooter">
+          <button data-op="website" data-label="website"><svg><use href="#i-globe"/></svg><span data-i18n="website"></span><svg class="external"><use href="#i-external"/></svg></button>
+          <button id="signOut" data-label="signOut" data-private><svg><use href="#i-logout"/></svg><span data-i18n="signOut"></span></button>
+        </div>
+      </nav>
+    </aside>
+
+    <main id="main">
+      <div class="content">
+        <p id="stale" class="warning" role="status" hidden></p>
+        <section id="account" hidden>
+          <header class="pageHead">
+            <div class="identity"><h1 tabindex="-1" data-i18n="account"></h1><p id="name" dir="auto"></p></div>
+            <div class="row"><span id="updatedAt" class="muted"></span><button id="refresh" class="icon" data-label="refresh"><svg><use href="#i-refresh"/></svg></button></div>
+          </header>
+          <div class="panel wallet">
+            <div class="row between">
+              <div><h2 data-i18n="balance"></h2><strong id="balance"></strong></div>
+              <button class="primary" data-op="topUp"><svg><use href="#i-add"/></svg><span data-i18n="topUp"></span><svg><use href="#i-external"/></svg></button>
+            </div>
+            <dl class="pair">
+              <div><dt data-i18n="bonus"></dt><dd id="bonus"></dd></div>
+              <div><dt data-i18n="frozen"></dt><dd id="frozen"></dd></div>
+            </dl>
+          </div>
+          <div class="sectionHead">
+            <h2 data-i18n="expenses"></h2>
+            <button class="link" data-page="report"><span data-i18n="report"></span><svg><use href="#i-arrow"/></svg></button>
+          </div>
+          <dl class="panel pair totals">
+            <div><dt data-i18n="today"></dt><dd id="today"></dd></div>
+            <div><dt data-i18n="allTime"></dt><dd id="total"></dd></div>
+          </dl>
+          <div class="sectionHead">
+            <h2 data-i18n="speed"></h2>
+            <button class="link" data-page="speed"><span data-i18n="chooseModels"></span><svg><use href="#i-arrow"/></svg></button>
+          </div>
+          <div id="homeSpeeds"></div>
+        </section>
+
+        <section id="report" hidden>
+          <header class="pageHead">
+            <h1 tabindex="-1" data-i18n="report"></h1>
+            <button id="refreshReport"><svg><use href="#i-refresh"/></svg><span data-i18n="refresh"></span></button>
+          </header>
+          <div class="filters">
+            <div class="segments" role="radiogroup" data-label="period" id="period">
+              <label><input type="radio" name="period" value="1"><span data-i18n="today"></span></label>
+              <label><input type="radio" name="period" value="7" checked><span data-i18n="week"></span></label>
+              <label><input type="radio" name="period" value="30"><span data-i18n="month"></span></label>
+              <label><input type="radio" name="period" value="custom"><span data-i18n="custom"></span></label>
+            </div>
+            <div class="row">
+              <select id="reportKey" data-label="key"></select>
+              <button class="icon" data-op="keys" data-label="refreshKeys"><svg><use href="#i-refresh"/></svg></button>
+            </div>
+          </div>
+          <div id="dates" class="row" hidden>
+            <label class="row"><span data-i18n="from"></span><input id="from" type="date" required></label>
+            <label class="row"><span data-i18n="to"></span><input id="to" type="date" required></label>
+          </div>
+          <p id="reportKeyError" class="error" role="alert"></p>
+          <p id="reportStatus" role="status"></p>
+          <div id="reportBody" hidden>
+            <dl class="panel stats">
+              <div><dt data-i18n="expenses"></dt><dd id="cost"></dd></div>
+              <div><dt data-i18n="requests"></dt><dd id="requests"></dd></div>
+              <div><dt data-i18n="tokens"></dt><dd id="tokens"></dd></div>
+              <div><dt data-i18n="forecast"></dt><dd id="forecast"></dd></div>
+            </dl>
+            <p class="hint" data-i18n="forecastHint"></p>
+            <p id="filtered" class="panel" data-i18n="keyTotals" hidden></p>
+            <div id="charts">
+              <div class="sectionHead"><h2 data-i18n="daily"></h2><output id="point"></output></div>
+              <div class="panel chart">
+                <p id="noTrend" class="empty" data-i18n="noData"></p>
+                <div id="trend" role="slider" tabindex="0" data-label="chartHint" aria-valuemin="1" hidden>
+                  <svg id="bars" aria-hidden="true" preserveAspectRatio="none"></svg>
+                  <div class="row between muted"><span id="firstDay"></span><span id="lastDay"></span></div>
+                </div>
+              </div>
+              <div class="sectionHead"><h2 data-i18n="byModel"></h2></div>
+              <div id="modelCosts" class="panel list"></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="speed" hidden>
+          <header class="pageHead">
+            <h1 tabindex="-1" data-i18n="speed"></h1>
+            <button id="refreshCatalog"><svg><use href="#i-refresh"/></svg><span data-i18n="refreshCatalog"></span></button>
+          </header>
+          <p class="description" data-i18n="speedHint"></p>
+          <div id="speedSlot">
+            <div id="speedSummary" class="panel">
+              <p id="noSpeeds" class="empty"><svg><use href="#i-speed"/></svg><span data-i18n="speedEmpty"></span></p>
+              <table id="speedTable" hidden>
+                <thead><tr><th data-i18n="model"></th><th>TPS</th><th>TTFT</th><th data-i18n="samples"></th><th class="removeHead" data-label="remove"></th></tr></thead>
+                <tbody id="speedRows"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="sectionHead">
+            <h2 data-i18n="catalog"></h2><span id="speedCount" class="muted"></span>
+          </div>
+          <input type="search" id="speedSearch" autocomplete="off" data-search="search">
+          <div id="catalog" class="panel list choices"></div>
+          <p id="catalogStatus" role="status"></p>
+        </section>
+
+        <section id="agents" hidden>
+          <header class="pageHead">
+            <h1 tabindex="-1" data-i18n="agents"></h1>
+            <button data-op="keys"><svg><use href="#i-refresh"/></svg><span data-i18n="refreshKeys"></span></button>
+          </header>
+          <fieldset id="setup">
+            <div class="connection">
+              <label><span data-i18n="key"></span><select id="agentKey"></select></label>
+              <label><span data-i18n="gateway"></span><select id="gateway">
+                <option>https://api.wikivibe.dev/v1</option>
+                <option>https://vapi.wikivibe.dev/v1</option>
+              </select></label>
+            </div>
+            <p id="agentKeyStatus" role="status"></p>
+            <div class="sectionHead"><h2 data-i18n="chooseAgents"></h2></div>
+            <div class="panel" id="agentList" role="group" data-label="chooseAgents"></div>
+            <div id="guides" class="row" role="group" data-label="installation" hidden><span data-i18n="installation"></span></div>
+            <div class="sectionHead">
+              <h2><span data-i18n="models"></span> <span id="modelCount" class="muted"></span></h2>
+              <button id="loadModels" data-i18n="loadModels"></button>
+            </div>
+            <div id="modelTools" class="row" hidden>
+              <input id="modelSearch" type="search" autocomplete="off" data-search="search">
+              <button class="ghost" id="clearModels" data-i18n="clear"></button>
+            </div>
+            <div id="models" class="panel list choices"></div>
+            <p id="modelsStatus" role="status"></p>
+            <div class="actions row">
+              <button id="restore" data-i18n="previewRestore"></button>
+              <button id="preview" class="primary" data-i18n="preview"></button>
+            </div>
+          </fieldset>
+          <div id="result" role="status"></div>
+        </section>
+
+        <section id="settings" hidden>
+          <header class="pageHead"><h1 tabindex="-1" data-i18n="settings"></h1><span class="muted" id="saving" role="status"></span></header>
+          <h2 data-i18n="widget"></h2>
+          <div class="panel settingsGroup">
+            <label><span data-i18n="visible"></span><input type="checkbox" role="switch" data-setting="visible"></label>
+            <label><span data-i18n="topmost"></span><input type="checkbox" role="switch" data-setting="topmost"></label>
+            <div>
+              <span data-i18n="scale"></span>
+              <div class="segments" role="radiogroup" data-label="scale">
+                <label><input type="radio" name="scale" data-setting="scale" value="85"><span>85%</span></label>
+                <label><input type="radio" name="scale" data-setting="scale" value="100"><span>100%</span></label>
+                <label><input type="radio" name="scale" data-setting="scale" value="125"><span>125%</span></label>
+                <label><input type="radio" name="scale" data-setting="scale" value="150"><span>150%</span></label>
+              </div>
+            </div>
+            <label><span data-i18n="metric"></span><select data-setting="metric">
+              <option value="today" data-i18n="spentToday"></option>
+              <option value="month" data-i18n="spentMonth"></option>
+              <option value="requests" data-i18n="dailyRequests"></option>
+              <option value="tokens" data-i18n="dailyTokens"></option>
+              <option value="forecast" data-i18n="balanceForecast"></option>
+              <option value="none" data-i18n="none"></option>
+            </select></label>
+            <button class="ghost" data-page="speed"><span data-i18n="speed"></span><svg><use href="#i-arrow"/></svg></button>
+          </div>
+          <h2 data-i18n="appearance"></h2>
+          <div class="panel settingsGroup">
+            <div>
+              <span data-i18n="theme"></span>
+              <div class="segments" role="radiogroup" data-label="theme">
+                <label><input type="radio" name="theme" data-setting="theme" value="dark"><span data-i18n="dark"></span></label>
+                <label><input type="radio" name="theme" data-setting="theme" value="gray"><span data-i18n="gray"></span></label>
+                <label><input type="radio" name="theme" data-setting="theme" value="light"><span data-i18n="light"></span></label>
+              </div>
+            </div>
+            <label><span data-i18n="language"></span><select data-setting="lang"></select></label>
+          </div>
+          <h2 data-i18n="about"></h2>
+          <div class="panel row between" id="about">
+            <span>WikiVibe Desktop <span class="muted" id="version"></span></span>
+            <button class="link" data-op="releases"><span data-i18n="releases"></span><svg><use href="#i-external"/></svg></button>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="review" aria-labelledby="reviewTitle">
+    <h2 id="reviewTitle"></h2>
+    <div id="reviewBody" class="list" tabindex="0"></div>
+    <div class="actions row">
+      <button id="cancelReview" data-i18n="cancel" autofocus></button>
+      <button id="confirm" class="primary"></button>
+    </div>
+  </dialog>
+  <script nonce="{{NONCE}}">{{JS}}</script>
+</body>
+</html>

@@ -1,5 +1,4 @@
 import { previewAgents, previewRestoreAgents, applyAgents, restoreAgents } from './adapters.mjs';
-import { promises as fs, constants } from 'node:fs';
 import { createHash } from 'node:crypto';
 
 // One request per process. Secrets enter only on stdin; stdout is an allowlisted
@@ -23,7 +22,7 @@ function safeCatalogs(catalogs, key) {
     staleSelections: row.staleSelections.filter(safe), mergedRoutes: row.mergedRoutes.filter(safe),
     keptRoute: safe(row.keptRoute) ? row.keptRoute : undefined }));
 }
-async function fingerprint(preview, request) {
+function fingerprint(revision, request) {
   const value = request.value ? {
     apiKey: request.value.apiKey,
     baseUrl: request.value.baseUrl,
@@ -37,21 +36,7 @@ async function fingerprint(preview, request) {
     mergeOpenCodeRoutes: request.mergeOpenCodeRoutes === true,
   } : null;
   const operation = request.operation === 'previewRestore' || request.operation === 'restore' ? 'restore' : 'apply';
-  const hash = createHash('sha256').update(JSON.stringify({ agentIds: request.agentIds, operation, value }));
-  for (const row of preview.changes) {
-    hash.update(row.path);
-    let file;
-    try {
-      file = await fs.open(row.path, constants.O_RDONLY | constants.O_NOFOLLOW);
-      const stat = await file.stat();
-      if (!stat.isFile() || stat.nlink !== 1 || stat.size > 2 * 1024 * 1024) throw new Error('Небезопасный путь');
-      hash.update(`${stat.mode}:${stat.ino}:${stat.dev}:`).update(await file.readFile());
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw error;
-      hash.update('absent');
-    } finally { await file?.close(); }
-  }
-  return hash.digest('hex');
+  return createHash('sha256').update(JSON.stringify({ agentIds: request.agentIds, operation, value, revision })).digest('hex');
 }
 async function run(request) {
   if (Number(process.versions.node.split('.')[0]) < 22) return { ok: false, error: 'nodeMissing' };
@@ -65,20 +50,25 @@ async function run(request) {
     if (protocols != null && request.agentIds.some(id => id === 'codex' ? !protocols.includes('openai_responses') : id === 'claude' ? !protocols.includes('anthropic_messages') : !protocols.some(p => ['openai_responses', 'openai_chat_completions'].includes(p)))) throw new Error('Некорректный протокол');
   }
   const value = restoring ? undefined : { ...request.value, mergeOpenCodeRoutes: request.mergeOpenCodeRoutes === true };
-  const preview = restoring ? await previewRestoreAgents(request.agentIds) : await previewAgents(request.agentIds, value);
-  const stamp = await fingerprint(preview, request);
   if (request.operation.startsWith('preview')) {
+    let stamp;
+    const options = { onPlan(revision) { stamp = fingerprint(revision, request); } };
+    const preview = restoring ? await previewRestoreAgents(request.agentIds, options) : await previewAgents(request.agentIds, value, options);
     return { ok: true, changes: preview.changes, failures: safeFailures(preview.failures), catalogs: safeCatalogs(preview.catalogs, value?.apiKey), fingerprint: stamp };
   }
-  if (request.fingerprint !== stamp) return { ok: false, error: 'conflict' };
-  const result = restoring ? await restoreAgents(request.agentIds) : await applyAgents(request.agentIds, value);
+  const options = { onPlan(revision) {
+    if (request.fingerprint !== fingerprint(revision, request)) throw new Error('Конфликт');
+  } };
+  const result = restoring ? await restoreAgents(request.agentIds, options) : await applyAgents(request.agentIds, value, options);
   return { ok: true, changes: result.applied ?? result.restored, failures: safeFailures(result.failures) };
 }
 try {
-  let text = '';
+  let text = '', size = 0;
+  process.stdin.setEncoding('utf8');
   for await (const chunk of process.stdin) {
+    size += Buffer.byteLength(chunk);
+    if (size > 2 * 1024 * 1024) throw new Error('Некорректный формат');
     text += chunk;
-    if (Buffer.byteLength(text) > 2 * 1024 * 1024) throw new Error('Некорректный формат');
   }
   const request = JSON.parse(text);
   process.stdout.write(JSON.stringify(await run(request)));

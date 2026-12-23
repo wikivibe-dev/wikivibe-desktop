@@ -19,6 +19,8 @@ import { parseDocument } from './vendor/yaml/browser/index.js';
 // for desktop and CLI; other agents retain their model selections and roles.
 const ENDPOINTS = new Set(['https://api.wikivibe.dev/v1', 'https://vapi.wikivibe.dev/v1']);
 const BACKUPS = '.wikivibe-gateway-backups';
+const MAX_FILE_BYTES = 2 * 1024 * 1024;
+const windows = process.platform === 'win32' ? await import('./windows-acl.mjs') : null;
 const AGENTS = [
   { id: 'claude', label: 'Claude Code', rel: '.claude/settings.json' },
   { id: 'codex', label: 'Codex', rel: '.codex/config.toml' },
@@ -741,75 +743,126 @@ function render(agent, rel, bytes, value, root, merge = false, providerId = 'wik
 }
 
 
-async function homeRoot(home) {
-  const root = await fs.realpath(path.resolve(home));
-  const stat = await fs.lstat(root);
-  if (!stat.isDirectory() || (process.getuid && stat.uid !== process.getuid())) fail('Домашний каталог недоступен или принадлежит другому пользователю.');
-  return root;
-}
+const precise = { bigint: true };
 function checkOwner(stat, directory = false) {
-  if ((process.getuid && stat.uid !== process.getuid()) || stat.isSymbolicLink() || (directory ? !stat.isDirectory() || Boolean(stat.mode & 0o022) : !stat.isFile() || stat.nlink !== 1)) fail('Небезопасный путь конфигурации: символическая или жёсткая ссылка, неподходящий владелец, тип файла или права каталога.');
+  if (stat.isSymbolicLink() || (process.getuid && Number(stat.uid) !== process.getuid()) ||
+      (directory ? !stat.isDirectory() || (!windows && (stat.mode & 0o022n)) : !stat.isFile() || stat.nlink !== 1n)) {
+    fail('Небезопасный путь конфигурации: символическая или жёсткая ссылка, неподходящий владелец, тип файла или права каталога.');
+  }
 }
-async function directories(root, target, create = false) {
-  const relative = path.relative(root, target);
+async function withHome(home, operation) {
+  const open = async acl => {
+    const absolute = path.resolve(home);
+    // Never canonicalize away a link at the trust boundary. Windows also
+    // rejects reparse points in the ancestors and non-ACL volumes.
+    const access = await acl?.('home', absolute);
+    if (!acl) checkOwner(await fs.lstat(absolute, precise), true);
+    const root = acl ? absolute : await fs.realpath(absolute);
+    const profile = { root, acl, parents: new Map() };
+    await directory(profile, root, 'home', access);
+    return operation(profile);
+  };
+  return windows ? windows.withWindowsACL(open) : open();
+}
+async function directory({ acl, parents }, target, command, access) {
+  let stat;
+  try { stat = await fs.lstat(target, precise); }
+  catch (error) {
+    if (error.code !== 'ENOENT' || command === 'home') throw error;
+    if (parents.has(target)) fail('Конфликт: каталог конфигурации удалён.');
+    if (command !== 'mkdir') return false;
+    if (acl) access = await acl('mkdir', target);
+    else await fs.mkdir(target, { mode: 0o700 });
+    stat = await fs.lstat(target, precise);
+  }
+  checkOwner(stat, true);
+  access ??= await acl?.('directory', target);
+  if (path.basename(target) === BACKUPS && (acl ? !access.private : (stat.mode & 0o777n) !== 0o700n)) fail('Небезопасные права каталога резервных копий.');
+  // The home lock and our own writes change directory timestamps, not identity.
+  const stamp = `${stat.dev}:${stat.ino}:${stat.mode}:${access?.stamp ?? ''}`;
+  if (parents.has(target) && parents.get(target) !== stamp) fail('Конфликт: каталог конфигурации или его права изменились.');
+  parents.set(target, stamp);
+  return true;
+}
+async function directories(profile, target, create = false) {
+  const relative = path.relative(profile.root, target);
   if (relative.startsWith('..') || path.isAbsolute(relative)) fail('Путь выходит за домашний каталог.');
-  let current = root;
+  let current = profile.root;
+  await directory(profile, current, 'directory');
   for (const part of relative.split(path.sep).filter(Boolean)) {
     current = path.join(current, part);
-    let stat;
-    try { stat = await fs.lstat(current); }
-    catch (error) {
-      if (error.code !== 'ENOENT') throw error;
-      if (!create) return false;
-      try { await fs.mkdir(current, { mode: 0o700 }); }
-      catch (mkdirError) { if (mkdirError.code !== 'EEXIST') throw mkdirError; }
-      stat = await fs.lstat(current);
-    }
-    checkOwner(stat, true);
+    if (!await directory(profile, current, create ? 'mkdir' : 'directory')) return false;
   }
   return true;
 }
-async function snapshot(root, target) {
-  if (!await directories(root, path.dirname(target))) return null;
-  let handle;
+function sameFile(a, b) { return a.ino === b.ino && a.dev === b.dev; }
+async function snapshot(profile, target) {
+  const parent = path.dirname(target);
+  if (!await directories(profile, parent)) return null;
+  let before;
+  try { before = await fs.lstat(target, precise); }
+  catch (error) { if (error.code === 'ENOENT') return null; throw error; }
+  checkOwner(before);
+  const access = await profile.acl?.('file', target);
+  // A v1 Windows backup always restores privately. The ACL, never chmod,
+  // determines whether an existing Windows file is actually private.
+  const mode = access ? 0o600 : Number(before.mode & 0o777n);
+  const confidential = access ? access.private : mode === 0o600;
+  if (path.basename(parent) === BACKUPS && !confidential) fail('Небезопасные права резервной копии; восстановление остановлено.');
+  const handle = await fs.open(target, constants.O_RDONLY | constants.O_NOFOLLOW);
   try {
-    const before = await fs.lstat(target);
-    checkOwner(before);
-    handle = await fs.open(target, constants.O_RDONLY | constants.O_NOFOLLOW);
-    const stat = await handle.stat();
+    const stat = await handle.stat(precise);
     checkOwner(stat);
-    if (stat.ino !== before.ino || stat.dev !== before.dev || stat.size > 2 * 1024 * 1024) fail('Файл конфигурации изменился во время чтения или превышает 2 МБ.');
+    if (!sameFile(stat, before) || stat.ctimeNs !== before.ctimeNs || stat.size > MAX_FILE_BYTES) fail('Файл конфигурации изменился во время чтения или превышает 2 МБ.');
     const bytes = await handle.readFile();
-    const after = await handle.stat();
-    if (stat.size !== after.size || stat.mtimeMs !== after.mtimeMs || stat.ctimeMs !== after.ctimeMs) fail('Файл конфигурации изменился во время чтения.');
-    return { bytes, hash: hash(bytes), mode: stat.mode & 0o777, ino: stat.ino, dev: stat.dev };
-  } catch (error) { if (error.code === 'ENOENT') return null; throw error; }
-  finally { await handle?.close(); }
+    const after = await handle.stat(precise);
+    if (stat.size !== after.size || stat.mtimeNs !== after.mtimeNs || stat.ctimeNs !== after.ctimeNs) fail('Файл конфигурации изменился во время чтения.');
+    const stamp = `${stat.dev}:${stat.ino}:${stat.mtimeNs}:${stat.ctimeNs}:${mode}:${access?.stamp ?? ''}`;
+    return { bytes, hash: hash(bytes), mode, stamp, confidential };
+  } finally { await handle.close(); }
 }
-function same(a, b) { return a === null ? b === null : b !== null && a.hash === b.hash && a.mode === b.mode && a.ino === b.ino && a.dev === b.dev; }
-async function replace(root, target, bytes, expected, mode = 0o600) {
-  await directories(root, path.dirname(target), true);
-  const temporary = path.join(path.dirname(target), `.wikivibe-${randomUUID()}.tmp`);
-  let handle;
+function same(a, b) { return a === null ? b === null : b !== null && a.hash === b.hash && a.stamp === b.stamp; }
+async function replace(profile, target, bytes, expected, mode = 0o600) {
+  const parent = path.dirname(target);
+  await directories(profile, parent, true);
+  const temporary = path.join(parent, `.wikivibe-${randomUUID()}.tmp`);
+  let handle, created = false;
   try {
-    handle = await fs.open(temporary, 'wx', mode);
-    await handle.writeFile(bytes); await handle.chmod(mode); await handle.sync(); await handle.close(); handle = null;
-    if (!same(expected, await snapshot(root, target))) fail('Конфликт: файл или права изменились после чтения; пользовательские изменения сохранены.');
+    if (profile.acl) {
+      await profile.acl('create', temporary);
+      created = true;
+      const before = await fs.lstat(temporary, precise);
+      checkOwner(before);
+      handle = await fs.open(temporary, constants.O_WRONLY);
+      const stat = await handle.stat(precise);
+      checkOwner(stat);
+      if (!sameFile(stat, before) || !(await profile.acl('file', temporary)).private) fail('Небезопасные права временного файла.');
+    } else {
+      handle = await fs.open(temporary, 'wx', mode);
+      created = true;
+    }
+    await handle.writeFile(bytes);
+    if (!profile.acl) await handle.chmod(mode);
+    await handle.sync(); await handle.close(); handle = null;
+    if (!same(expected, await snapshot(profile, target))) fail('Конфликт: файл или права изменились после чтения; пользовательские изменения сохранены.');
     if (expected === null) {
       // link is exclusive, unlike rename: never overwrite a file created meanwhile.
-      await fs.link(temporary, target); await fs.unlink(temporary);
-    } else await fs.rename(temporary, target);
+      await fs.link(temporary, target);
+    } else {
+      await fs.rename(temporary, target);
+      created = false;
+    }
   } finally {
     await handle?.close();
-    await fs.unlink(temporary).catch(error => { if (error.code !== 'ENOENT') throw error; });
+    if (created) await fs.unlink(temporary);
   }
+  if (profile.acl && !(await profile.acl('file', target)).private) fail('Небезопасные права записанного файла.');
 }
-function backupPath(root, target) { return path.join(path.dirname(target), BACKUPS, `${path.basename(target)}.json`); }
-async function readBackup(root, agent, rel, target) {
-  const location = backupPath(root, target);
-  const saved = await snapshot(root, location);
+function backupPath(target) { return path.join(path.dirname(target), BACKUPS, `${path.basename(target)}.json`); }
+async function readBackup(profile, agent, rel, target) {
+  const location = backupPath(target);
+  const saved = await snapshot(profile, location);
   if (!saved) return null;
-  if (saved.mode !== 0o600 || (await fs.lstat(path.dirname(location))).mode % 512 !== 0o700) fail('Небезопасные права резервной копии; восстановление остановлено.');
   let record;
   try { record = JSON.parse(saved.bytes.toString('utf8')); }
   catch { fail('Резервная копия повреждена; конфигурация не изменена.'); }
@@ -820,17 +873,18 @@ async function readBackup(root, agent, rel, target) {
   return { location, saved, record };
 }
 function owned(current, record) {
-  if (current?.hash === record.appliedHash && current.mode === 0o600) return true;
+  if (current?.hash === record.appliedHash && current.confidential) return true;
   if (record.state === 'restoring') return record.original === null ? current === null : current?.hash === record.original.hash && current.mode === record.original.mode;
   if (record.state !== 'pending') return false;
-  if (current?.hash === record.nextHash && current.mode === 0o600) return true;
+  if (current?.hash === record.nextHash && current.confidential) return true;
   return record.original === null ? current === null : current?.hash === record.original.hash && current.mode === record.original.mode;
 }
-async function nativePaths(root, agent) {
+async function nativePaths(profile, agent) {
+  const { root } = profile;
   if (agent.id === 'opencode') {
     const jsonc = '.config/opencode/opencode.jsonc';
-    const a = await snapshot(root, path.join(root, agent.rel));
-    const b = await snapshot(root, path.join(root, jsonc));
+    const a = await snapshot(profile, path.join(root, agent.rel));
+    const b = await snapshot(profile, path.join(root, jsonc));
     if (a && b) fail('OpenCode: одновременно существуют opencode.json и opencode.jsonc; устраните неоднозначность.');
     return withImagePaths(agent, [b ? jsonc : agent.rel]);
   }
@@ -840,12 +894,12 @@ async function nativePaths(root, agent) {
   const result = [];
   for (const name of ['models', 'config']) {
     const yml = `.omp/agent/${name}.yml`, yaml = `.omp/agent/${name}.yaml`;
-    const a = await snapshot(root, path.join(root, yml));
-    const b = await snapshot(root, path.join(root, yaml));
+    const a = await snapshot(profile, path.join(root, yml));
+    const b = await snapshot(profile, path.join(root, yaml));
     if (a && b) fail('oh-my-pi: одновременно существуют файлы .yml и .yaml; устраните неоднозначность вручную.');
     result.push(a ? yml : b ? yaml : yml);
   }
-  if (await snapshot(root, path.join(root, '.omp/agent/models.json'))) fail('oh-my-pi: плагин не переносит настройки из устаревшего models.json; используйте штатный формат YAML.');
+  if (await snapshot(profile, path.join(root, '.omp/agent/models.json'))) fail('oh-my-pi: плагин не переносит настройки из устаревшего models.json; используйте штатный формат YAML.');
   return result;
 }
 // Inspect only model entries and the known selection fields. Never include config values in the report.
@@ -951,7 +1005,33 @@ function managedAllowlist(agent, rel, providerId, current, original, baseline, b
   };
 }
 
-async function plans(root, agents, value, restore = false) {
+function pendingRecord(plan) {
+  const prior = plan.backup?.record;
+  const { current } = plan;
+  // null means the file did not exist. Reapplying must not back up the
+  // previously installed key as if it were the original configuration.
+  const original = prior ? prior.original : current === null ? null : {
+    base64: current.bytes.toString('base64'), hash: current.hash, mode: current.mode
+  };
+  const record = { version: 1, agentId: plan.agent.id, rel: plan.rel, original, state: 'pending',
+    appliedHash: prior?.appliedHash ?? current?.hash ?? hash(Buffer.alloc(0)), nextHash: hash(plan.bytes) };
+  if (plan.consolidation || prior?.consolidatedRoutes) record.consolidatedRoutes = true;
+  record.managedAllowlist = plan.allowlist.owned;
+  if (plan.merge || prior?.preserveEdits) record.preserveEdits = true;
+  return record;
+}
+function prepareBackup(plan) {
+  // A file that fits before rendering may grow beyond the read limit, as
+  // may its base64 backup. Validate the entire agent before its first write.
+  if (plan.bytes?.length > MAX_FILE_BYTES) fail('Файл конфигурации превышает 2 МБ.');
+  const record = plan.bytes ? pendingRecord(plan) : { ...plan.backup.record, state: 'restoring' };
+  const serialized = json(record);
+  if (Buffer.byteLength(serialized) > MAX_FILE_BYTES) fail('Резервная копия превышает 2 МБ.');
+  plan.staged = Buffer.from(serialized);
+  plan.record = record;
+}
+async function plans(profile, agents, value, restore, onPlan) {
+  const { root } = profile;
   const result = [];
   const failures = [];
   const catalogs = [];
@@ -961,13 +1041,14 @@ async function plans(root, agents, value, restore = false) {
       const agentValue = restore ? undefined : { ...value, models: value.models.filter(model => compatible(agent, value, model)) };
       if (!restore && !agentValue.models.length) fail('Нет моделей, совместимых с протоколом агента.');
       // Restore looks at both supported YAML spellings, independent of which exists now.
-      const rels = restore ? managedPaths(agent) : await nativePaths(root, agent);
+      const rels = restore ? managedPaths(agent) : await nativePaths(profile, agent);
       const scriptRel = imagePaths(agent)[0];
-      const priorImages = !restore && scriptRel ? await readBackup(root, agent, scriptRel, path.join(root, scriptRel)) : null;
+      const priorImages = !restore && scriptRel ? await readBackup(profile, agent, scriptRel, path.join(root, scriptRel)) : null;
       for (const rel of rels) {
         const target = path.join(root, rel);
-        const current = await snapshot(root, target);
-        const backup = await readBackup(root, agent, rel, target);
+        const current = await snapshot(profile, target);
+        const backup = await readBackup(profile, agent, rel, target);
+        if (windows && backup?.record.state === 'active' && current && !current.confidential) fail('Небезопасные права файла конфигурации Windows.');
         const exact = backup ? owned(current, backup.record) : false;
         if (restore) {
           if (backup && (!exact || backup.record.preserveEdits)) fail(conflict(agent.label));
@@ -990,6 +1071,9 @@ async function plans(root, agents, value, restore = false) {
           if (exact) { agentPlans.push({ agent, rel, target, current, backup, cleanup: true }); continue; }
         }
         const merge = Boolean(backup) && (!exact || backup.record.preserveEdits === true);
+        // Script and skill are whole bundled files; unlike configuration they
+        // cannot be merged. Refresh only an unchanged, plugin-owned copy.
+        if ((rel === IMAGE_MCP_SCRIPT || rel === IMAGE_SKILL) && (merge || (!backup && current))) fail(conflict(agent.label));
         if (merge && current === null) fail(`${agent.label}: файл удалён после применения. Восстановите резервную копию или создайте файл заново.`);
         // Migrate the former CLI-only profile, but never remove an unowned or
         // subsequently edited profile. Restore still covers older installations.
@@ -1039,34 +1123,46 @@ async function plans(root, agents, value, restore = false) {
         }
         const allowlist = managedAllowlist(agent, rel, providerId, current?.bytes, original, baseline, backup, agentPlans, agentValue.models);
         const bytes = Buffer.from(render(agent, rel, baseline, agentValue, root, merge, providerId, Boolean(priorImages), allowlist.obsolete));
-        const backupDir = path.dirname(backupPath(root, target));
-        if (await directories(root, backupDir) && (await fs.lstat(backupDir)).mode % 512 !== 0o700) fail('Каталог резервных копий должен иметь права 0700.');
         const catalogFile = rel === agent.rel || filters || agent.id === 'codex' && rel.endsWith('wikivibe-models.json') || agent.id === 'opencode' && rel.endsWith('opencode.jsonc') || agent.id === 'omp' && /\/models\.ya?ml$/.test(rel);
         const catalog = catalogFile ? { old: catalogState(agent, rel, current?.bytes, providerId), next: catalogState(agent, rel, bytes, providerId) } : null;
         const consolidation = agent.id === 'opencode' && catalogFile ? openCodeMergeForBytes(baseline, agentValue.mergeOpenCodeRoutes) : null;
         agentPlans.push({ agent, rel, target, current, backup, bytes, filters, merge, catalog, consolidation, allowlist });
       }
-      result.push(...agentPlans);
+      for (const plan of agentPlans) prepareBackup(plan);
       if (!restore) catalogs.push(catalogReport(agent, agentPlans));
+      result.push(...agentPlans);
     } catch (error) {
       // An agent is planned as a whole: one blocked or malformed file keeps its
       // other files untouched, but never voids the rest of the selection.
       failures.push({ agentId: agent.id, message: error instanceof Error ? error.message : 'Операция не выполнена.' });
     }
   }
+  if (onPlan) {
+    const revision = createHash('sha256').update(JSON.stringify([...profile.parents]));
+    for (const { target, current, backup, record } of result) {
+      revision.update(JSON.stringify([target, current?.stamp, current?.hash, backup?.saved.stamp, backup?.saved.hash, record.nextHash]));
+    }
+    // Confirmation runs under the home lock, against exactly the plan we use.
+    onPlan(revision.digest('hex'));
+  }
   return { plans: result, failures, catalogs };
 }
 
-async function restorePlan(root, plan) {
-  plan.backup.record.state = 'restoring';
-  await replace(root, plan.backup.location, Buffer.from(json(plan.backup.record)), plan.backup.saved);
-  plan.backup.saved = await snapshot(root, plan.backup.location);
+async function stageBackup(profile, plan) {
+  const location = backupPath(plan.target);
+  await replace(profile, location, plan.staged, plan.backup?.saved ?? null);
+  const saved = await snapshot(profile, location);
+  if (!saved?.bytes.equals(plan.staged)) fail('Конфликт: резервная копия изменилась во время записи.');
+  return saved;
+}
+async function restorePlan(profile, plan) {
+  const saved = await stageBackup(profile, plan);
   const original = plan.backup.record.original;
   if (original === null) {
-    if (!same(plan.current, await snapshot(root, plan.target))) fail('Конфликт: файл изменился во время восстановления.');
+    if (!same(plan.current, await snapshot(profile, plan.target))) fail('Конфликт: файл изменился во время восстановления.');
     if (plan.current) await fs.unlink(plan.target);
-  } else await replace(root, plan.target, Buffer.from(original.base64, 'base64'), plan.current, original.mode);
-  if (!same(plan.backup.saved, await snapshot(root, plan.backup.location))) fail('Конфликт: резервная копия изменилась во время восстановления.');
+  } else await replace(profile, plan.target, Buffer.from(original.base64, 'base64'), plan.current, original.mode);
+  if (!same(saved, await snapshot(profile, plan.backup.location))) fail('Конфликт: резервная копия изменилась во время восстановления.');
   await fs.unlink(plan.backup.location);
 }
 
@@ -1074,18 +1170,18 @@ async function restorePlan(root, plan) {
 // plugin processes. A crash can leave the lock: do not steal a possibly live lock.
 const lanes = new Map();
 async function mutation(home, operation) {
-  const root = await homeRoot(home);
+  const root = path.resolve(home);
   const previous = lanes.get(root) ?? Promise.resolve();
-  const pending = previous.catch(() => {}).then(async () => {
-    const lock = path.join(root, '.wikivibe-gateway.lock');
+  const pending = previous.catch(() => {}).then(() => withHome(home, async profile => {
+    const lock = path.join(profile.root, '.wikivibe-gateway.lock');
     let handle;
     try {
       try { handle = await fs.open(lock, 'wx', 0o600); }
       catch (error) { if (error.code === 'EEXIST') fail('Другая операция ещё выполняется или после сбоя остался файл блокировки .wikivibe-gateway.lock. Закройте плагин перед ручным удалением этого файла.'); throw error; }
       await handle.writeFile(`${process.pid}\n`);
-      return await operation(root);
+      return await operation(profile);
     } finally { if (handle) { await handle.close(); await fs.unlink(lock); } }
-  });
+  }));
   lanes.set(root, pending);
   try { return await pending; }
   finally { if (lanes.get(root) === pending) lanes.delete(root); }
@@ -1098,43 +1194,31 @@ function managedPaths(agent) {
   if (agent.id === 'codex') return withImagePaths(agent, [agent.rel, '.codex/wikivibe-models.json', '.codex/wikivibe.config.toml', IMAGE_MCP_SCRIPT, IMAGE_SKILL]);
   return withImagePaths(agent, [agent.rel]);
 }
-export async function previewRestoreAgents(agentIds, { home = homedir() } = {}) {
+export async function previewRestoreAgents(agentIds, { home = homedir(), onPlan } = {}) {
   const agents = selected(agentIds);
-  const root = await homeRoot(home);
-  const { plans: changes, failures } = await plans(root, agents, undefined, true);
+  const { plans: changes, failures } = await withHome(home, profile => plans(profile, agents, undefined, true, onPlan));
   return { changes: changes.map(plan => ({ agentId: plan.agent.id, path: plan.target, secretOnDisk: plan.backup.record.original !== null })), failures };
 }
-export async function previewAgents(agentIds, value, { home = homedir() } = {}) {
+export async function previewAgents(agentIds, value, { home = homedir(), onPlan } = {}) {
   const agents = selected(agentIds); preferences(value, true);
-  const root = await homeRoot(home);
-  const { plans: changes, failures, catalogs } = await plans(root, agents, value);
+  const { plans: changes, failures, catalogs } = await withHome(home, profile => plans(profile, agents, value, false, onPlan));
   return { changes: changes.map(plan => ({ agentId: plan.agent.id, path: plan.target, secretOnDisk: !plan.cleanup && !plan.filters && !plan.rel.endsWith('wikivibe-models.json') && !plan.rel.endsWith('wikivibe-images.mjs') && !plan.rel.endsWith('wikivibe-imagegen.mjs') && plan.rel !== IMAGE_SKILL })), failures, catalogs };
 }
-export async function applyAgents(agentIds, value, { home = homedir() } = {}) {
+export async function applyAgents(agentIds, value, { home = homedir(), onPlan } = {}) {
   const agents = selected(agentIds); preferences(value, true);
-  return mutation(home, async root => {
-    const { plans: changes, failures } = await plans(root, agents, value);
+  return mutation(home, async profile => {
+    const { plans: changes, failures } = await plans(profile, agents, value, false, onPlan);
     const applied = [];
     const blocked = failures.slice();
     for (const plan of changes) {
       if (blocked.some(item => item.agentId === plan.agent.id)) continue;
       try {
-        if (plan.cleanup) { await restorePlan(root, plan); applied.push({ agentId: plan.agent.id, path: plan.target }); continue; }
-        const location = backupPath(root, plan.target);
-        await directories(root, path.dirname(location), true);
-        if ((await fs.lstat(path.dirname(location))).mode % 512 !== 0o700) fail('Каталог резервных копий должен иметь права 0700.');
-        const original = plan.backup?.record.original ?? (plan.current === null ? null : { base64: plan.current.bytes.toString('base64'), hash: plan.current.hash, mode: plan.current.mode });
-        // null is meaningful: reapplying must not turn an originally absent file
-        // into an original containing the previously written secret.
-        const record = { version: 1, agentId: plan.agent.id, rel: plan.rel, original: plan.backup ? plan.backup.record.original : original, state: 'pending', appliedHash: plan.backup?.record.appliedHash ?? plan.current?.hash ?? hash(Buffer.alloc(0)), nextHash: hash(plan.bytes) };
-        if (plan.consolidation || plan.backup?.record.consolidatedRoutes) record.consolidatedRoutes = true;
-        record.managedAllowlist = plan.allowlist.owned;
-        if (plan.merge || plan.backup?.record.preserveEdits) record.preserveEdits = true;
-        await replace(root, location, Buffer.from(json(record)), plan.backup?.saved ?? null);
-        await replace(root, plan.target, plan.bytes, plan.current);
-        const saved = await snapshot(root, location);
+        if (plan.cleanup) { await restorePlan(profile, plan); applied.push({ agentId: plan.agent.id, path: plan.target }); continue; }
+        const { record } = plan;
+        const saved = await stageBackup(profile, plan);
+        await replace(profile, plan.target, plan.bytes, plan.current);
         record.state = 'active'; record.appliedHash = record.nextHash; delete record.nextHash;
-        await replace(root, location, Buffer.from(json(record)), saved);
+        await replace(profile, backupPath(plan.target), Buffer.from(json(record)), saved);
         applied.push({ agentId: plan.agent.id, path: plan.target });
       } catch (error) {
         // Each file is written on its own; one blocked agent keeps the others working.
@@ -1145,14 +1229,14 @@ export async function applyAgents(agentIds, value, { home = homedir() } = {}) {
     return { applied, failures: blocked, outcomes: agents.filter(agent => appliedIds.has(agent.id) && !blocked.some(item => item.agentId === agent.id)).map(agent => ({ agentId: agent.id, modelCount: value.models.filter(model => compatible(agent, value, model)).length })) };
   });
 }
-export async function restoreAgents(agentIds, { home = homedir() } = {}) {
+export async function restoreAgents(agentIds, { home = homedir(), onPlan } = {}) {
   const agents = selected(agentIds);
-  return mutation(home, async root => {
-    const { plans: changes, failures } = await plans(root, agents, undefined, true);
+  return mutation(home, async profile => {
+    const { plans: changes, failures } = await plans(profile, agents, undefined, true, onPlan);
     const restored = [];
     const blocked = failures.slice();
     for (const plan of changes) {
-      try { await restorePlan(root, plan); restored.push({ agentId: plan.agent.id, path: plan.target }); }
+      try { await restorePlan(profile, plan); restored.push({ agentId: plan.agent.id, path: plan.target }); }
       catch (error) { blocked.push({ agentId: plan.agent.id, message: error instanceof Error ? error.message : 'Файл не восстановлен.' }); }
     }
     return { restored, failures: blocked };

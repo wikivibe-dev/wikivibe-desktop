@@ -8,7 +8,9 @@
 
 ### Local development
 
-Requires macOS 15+, Xcode and XcodeGen:
+On Windows 11 x64, follow the [build and test guide](windows/README.md#build). Test with a temporary profile, not a personal account. The Windows client uses DPAPI for session storage. Verify the widget stays interactive after closing the WebView2 window.
+
+macOS requires version 15+, Xcode and XcodeGen:
 
 ```sh
 brew install xcodegen
@@ -48,6 +50,8 @@ Inspect app-owned logs only; redact sensitive data before sharing:
 
 ### Локальная разработка
 
+На Windows 11 x64 следуйте [инструкции по сборке и проверке](windows/README.md#build). Для тестов используйте временный профиль, а не личный аккаунт. Клиент Windows защищает сессию через DPAPI. Проверьте, что виджет реагирует на клик и после закрытия окна WebView2.
+
 Нужны macOS 15+, Xcode и XcodeGen. Команды сборки и изолированных тестов приведены выше. `make gen` создаёт проект Xcode. Неподписанная локальная сборка находится в `build/DerivedData` и не предназначена для распространения как проверенный Apple установщик. Продукт, схема Xcode и идентификатор приложения относятся к WikiVibe. Команд публикации и развёртывания в Makefile нет.
 
 ### Учётные данные и серверная интеграция
@@ -74,6 +78,8 @@ Inspect app-owned logs only; redact sensitive data before sharing:
 ## 简体中文
 
 ### 本地开发
+
+在 Windows 11 x64 上，请参阅[构建和测试说明](windows/README.md#build)。请使用临时配置文件测试，不要使用个人账号。Windows 客户端使用 DPAPI 保护会话。关闭 WebView2 窗口后，请确认小组件仍响应点击。
 
 需要 macOS 15 或更新版本、Xcode 和 XcodeGen。构建、运行和独立测试命令见上文。`make gen` 生成 Xcode 项目；本地不签名的构建产物位于 `build/DerivedData`，不是经过 Apple 公证的发行版。产品、scheme 和应用标识使用 WikiVibe。Makefile 没有发布或部署目标。
 

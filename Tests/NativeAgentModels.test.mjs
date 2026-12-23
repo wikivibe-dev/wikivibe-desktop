@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { promises as fs } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
@@ -45,17 +47,201 @@ async function apply(home, selected = ['codex', 'opencode', 'omp', 'claude'], in
   assert.deepEqual(result.failures, []);
   return result;
 }
-async function legacy(home, agent, rel, applied, original = null) {
-  await put(home, rel, applied);
-  const record = { version: 1, agentId: agent, rel, state: 'active', appliedHash: digest(applied),
-    original: original === null ? null : { base64: Buffer.from(original).toString('base64'), hash: digest(original), mode: 0o600 } };
-  await put(home, path.join(path.dirname(rel), '.wikivibe-gateway-backups', path.basename(rel) + '.json'), JSON.stringify(record));
+// Windows fixtures use real ACLs, never the POSIX mode bits emulated by Node.
+// The untrusted SID is synthetic, not a grant to Everyone on the test machine.
+function windowsPermissions(action, ...files) {
+  const system = process.env.SystemRoot;
+  const powershell = path.join(system, 'System32/WindowsPowerShell/v1.0/powershell.exe');
+  execFileSync(powershell, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', String.raw`
+    $ErrorActionPreference = 'Stop'
+    $me = [Security.Principal.WindowsIdentity]::GetCurrent().User
+    foreach ($p in $env:FIXTURES.Split('|')) {
+      $item = [IO.FileInfo]::new($p)
+      if ([IO.Directory]::Exists($p)) { $item = [IO.DirectoryInfo]::new($p) }
+      $acl = $item.GetAccessControl()
+      if ($env:ACTION -eq 'verify') {
+        $rules = $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])
+        if (!$acl.AreAccessRulesProtected -or $acl.GetOwner($me.GetType()) -ne $me -or $rules.Count -ne 1 -or
+            $rules[0].IdentityReference -ne $me -or $rules[0].IsInherited -or $rules[0].AccessControlType -ne 'Allow' -or
+            $rules[0].FileSystemRights -ne 'FullControl') { throw 'Not private' }
+        continue
+      }
+      if ($env:ACTION -eq 'protect') {
+        $flags = if ($item -is [IO.DirectoryInfo]) { 'OICI' } else { '' }
+        $acl.SetSecurityDescriptorSddlForm("O:$($me.Value)D:P(A;$flags;FA;;;$($me.Value))", 'Owner, Access')
+      } else {
+        $other = [Security.Principal.SecurityIdentifier]::new('S-1-5-21-1-2-3-1001')
+        $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($other, 'Modify', 'Allow'))
+      }
+      $item.SetAccessControl($acl)
+    }
+  `], { windowsHide: true, env: { SystemRoot: system, ACTION: action, FIXTURES: files.join('|') } });
 }
-async function legacyResources(home, agent) {
-  const directory = directories[agent];
-  for (const name of ['wikivibe-images.mjs', 'wikivibe-images.json']) await legacy(home, agent, `${directory}/${name}`, 'retired-private-fixture');
-  return { command: process.execPath, args: ['wikivibe-images.mjs', 'wikivibe-images.json'].map(name => path.join(home, directory, name)) };
+const legacyPaths = agent => ['wikivibe-images.mjs', 'wikivibe-images.json'].map(name => `${directories[agent]}/${name}`);
+function legacyLaunch(home, agent) {
+  return { command: process.execPath, args: legacyPaths(agent).map(rel => path.join(home, rel)) };
 }
+async function legacy(home, agent, config, text, baseline = null) {
+  const files = new Set();
+  for (const rel of [...legacyPaths(agent), config]) {
+    const applied = rel === config ? text : 'retired-private-fixture';
+    const original = rel === config ? baseline : null;
+    await put(home, rel, applied);
+    const record = { version: 1, agentId: agent, rel, state: 'active', appliedHash: digest(applied),
+      original: original === null ? null : { base64: Buffer.from(original).toString('base64'), hash: digest(original), mode: 0o600 } };
+    const backup = path.join(path.dirname(rel), '.wikivibe-gateway-backups', path.basename(rel) + '.json');
+    await put(home, backup, JSON.stringify(record));
+    files.add(path.join(home, rel)).add(path.join(home, path.dirname(backup))).add(path.join(home, backup));
+  }
+  if (process.platform === 'win32') windowsPermissions('protect', ...files);
+}
+
+const runnerURL = new URL('../Sources/Resources/AgentSetup/runner.mjs', import.meta.url);
+const runner = fileURLToPath(runnerURL);
+function setup(home, operation, fingerprint, args = [runner]) {
+  const input = { operation, agentIds: ['qwen'], fingerprint };
+  if (operation === 'preview' || operation === 'apply') input.value = value;
+  const output = execFileSync(process.execPath, args, { input: JSON.stringify(input), encoding: 'utf8',
+    cwd: home, windowsHide: true, env: { USERPROFILE: home, HOME: home, SystemRoot: process.env.SystemRoot } });
+  assert.ok(!output.includes(value.apiKey));
+  return JSON.parse(output);
+}
+
+test('runner binds confirmation to both the configuration and the exact restore backup', async t => {
+  const home = await homeFor(t);
+  const target = path.join(home, '.qwen/settings.json');
+  const folder = path.join(home, '.qwen/.wikivibe-gateway-backups');
+  const backup = path.join(folder, 'settings.json.json');
+  const preview = setup(home, 'preview');
+  assert.deepEqual(preview.changes, [{ agentId: 'qwen', path: target, secretOnDisk: true }]);
+  await assert.rejects(fs.stat(folder), { code: 'ENOENT' });
+  const original = '{ "env": {"OTHER": "keep"} }\r\n';
+  await put(home, '.qwen/settings.json', original);
+  assert.deepEqual(setup(home, 'apply', preview.fingerprint), { ok: false, error: 'conflict' });
+  assert.equal(await fs.readFile(target, 'utf8'), original);
+  await assert.rejects(fs.stat(folder), { code: 'ENOENT' });
+  const latest = setup(home, 'preview');
+  assert.deepEqual(setup(home, 'apply', latest.fingerprint).failures, []);
+  assert.equal((await readJSON(home, '.qwen/settings.json')).env.WIKIVIBE_API_KEY, value.apiKey);
+  if (process.platform === 'win32') windowsPermissions('verify', target, folder, backup);
+  else {
+    assert.equal((await fs.stat(folder)).mode & 0o777, 0o700);
+    for (const file of [target, backup]) assert.equal((await fs.stat(file)).mode & 0o777, 0o600);
+  }
+  const restore = setup(home, 'previewRestore');
+  await fs.appendFile(backup, '\n'); // Still valid JSON, no target-file changes.
+  assert.deepEqual(setup(home, 'restore', restore.fingerprint), { ok: false, error: 'conflict' });
+  assert.equal((await readJSON(home, '.qwen/settings.json')).env.WIKIVIBE_API_KEY, value.apiKey);
+  const retry = setup(home, 'previewRestore');
+  assert.deepEqual(setup(home, 'restore', retry.fingerprint).failures, []);
+  assert.equal(await fs.readFile(target, 'utf8'), original);
+  await assert.rejects(fs.stat(backup), { code: 'ENOENT' });
+  if (process.platform === 'win32') windowsPermissions('verify', target);
+});
+
+test('runner reads a split multibyte model ID but enforces the request limit in bytes', async t => {
+  const home = await homeFor(t);
+  const request = { operation: 'preview', agentIds: ['qwen'], value: { ...value, models: [{ id: '多语言' }] } };
+  const json = JSON.stringify(request);
+  const run = input => JSON.parse(execFileSync(process.execPath, [runner], { input, encoding: 'utf8',
+    cwd: home, windowsHide: true, env: { USERPROFILE: home, HOME: home, SystemRoot: process.env.SystemRoot } }));
+  // Place the first UTF-8 byte at the end of a 64 KiB pipe read.
+  const padded = ' '.repeat(65535 - json.indexOf('多')) + json;
+  const preview = run(padded);
+  assert.deepEqual(preview.catalogs[0].added, ['多语言']);
+  assert.deepEqual(run(JSON.stringify({ ...request, padding: '多'.repeat(700000) })), { ok: false, error: 'invalidConfiguration' });
+});
+test('profile, parent links and hard-linked configuration cannot redirect an agent write', async t => {
+  const home = await homeFor(t);
+  const other = path.join(home, 'other');
+  const dir = path.join(home, '.qwen');
+  await fs.mkdir(other);
+  await fs.symlink(other, dir, process.platform === 'win32' ? 'junction' : 'dir');
+  await assert.rejects(previewAgents(['qwen'], value, { home: dir }), /Небезопас/);
+  const redirected = await applyAgents(['qwen'], value, { home });
+  assert.deepEqual(redirected.applied, []);
+  assert.equal(redirected.failures[0].agentId, 'qwen');
+  assert.deepEqual(await fs.readdir(other), []);
+  await fs.unlink(dir);
+  await fs.mkdir(dir);
+  await put(home, 'other/config.json', '{}');
+  await fs.link(path.join(other, 'config.json'), path.join(dir, 'settings.json'));
+  assert.deepEqual((await applyAgents(['qwen'], value, { home })).applied, []);
+  assert.equal(await fs.readFile(path.join(other, 'config.json'), 'utf8'), '{}');
+  await assert.rejects(fs.stat(path.join(dir, '.wikivibe-gateway-backups')), { code: 'ENOENT' });
+});
+
+test('Windows refuses unavailable protection, writable parents and altered backup ACLs', { skip: process.platform !== 'win32' }, async t => {
+  const home = await homeFor(t);
+  const dir = path.join(home, '.qwen');
+  // Node itself needs the real SystemRoot during startup. Point only the
+  // runner at an isolated directory without powershell.exe after startup.
+  const noShell = ['--input-type=module', '--eval', 'process.env.SystemRoot = process.env.USERPROFILE; await import(process.argv[1])', runnerURL.href];
+  assert.deepEqual(setup(home, 'preview', undefined, noShell), { ok: false, error: 'unsafePath' });
+  await fs.mkdir(dir);
+  windowsPermissions('share', dir);
+  const unsafe = [{ agentId: 'qwen', error: 'unsafePath' }];
+  assert.deepEqual(setup(home, 'preview').failures, unsafe);
+  assert.deepEqual(await fs.readdir(dir), []);
+  windowsPermissions('protect', dir);
+  await apply(home, ['qwen']);
+  const folder = path.join(dir, '.wikivibe-gateway-backups');
+  const backup = path.join(folder, 'settings.json.json');
+  for (const file of [backup, folder, path.join(dir, 'settings.json')]) {
+    windowsPermissions('share', file);
+    assert.deepEqual(setup(home, 'previewRestore').failures, unsafe);
+    windowsPermissions('protect', file);
+  }
+  assert.equal((await readJSON(home, '.qwen/settings.json')).env.WIKIVIBE_API_KEY, value.apiKey);
+});
+test('oversized generated settings or base64 backup block the entire agent before the first write', async t => {
+  const home = await homeFor(t);
+  const settings = path.join(home, '.qwen/settings.json');
+  const backupDir = path.join(home, '.qwen/.wikivibe-gateway-backups');
+  const oversized = { ...value, models: Array.from({ length: 1300 }, (_, i) => ({ id: `${i}-${'测'.repeat(280)}` })) };
+  for (const [original, input] of [['{}', oversized], [' '.repeat(1600000) + '{}', value]]) {
+    await put(home, '.qwen/settings.json', original);
+    const preview = await previewAgents(['qwen'], input, { home });
+    assert.deepEqual(preview.changes, []);
+    assert.equal(preview.failures[0].agentId, 'qwen');
+    const result = await applyAgents(['qwen'], input, { home });
+    assert.deepEqual(result.applied, []);
+    assert.equal(result.failures[0].agentId, 'qwen');
+    assert.equal(await fs.readFile(settings, 'utf8'), original);
+    await assert.rejects(fs.stat(backupDir), { code: 'ENOENT' });
+  }
+});
+
+test('Codex refuses unowned or manually edited image resources before changing any setup file', async t => {
+  const home = await homeFor(t);
+  const files = ['.codex/wikivibe-imagegen.mjs', '.codex/skills/wikivibe-images/SKILL.md'];
+  const config = path.join(home, '.codex/config.toml');
+  for (const rel of files) {
+    await put(home, rel, 'local fixture');
+    const result = await applyAgents(['codex'], value, { home });
+    assert.deepEqual(result.applied, []);
+    assert.equal(result.failures[0].agentId, 'codex');
+    assert.equal(await fs.readFile(path.join(home, rel), 'utf8'), 'local fixture');
+    await assert.rejects(fs.stat(config), { code: 'ENOENT' });
+    await fs.unlink(path.join(home, rel));
+  }
+  await apply(home, ['codex']);
+  const installed = await fs.readFile(config, 'utf8');
+  const rotated = { ...value, apiKey: 'fixture-rotated-key' };
+  for (const rel of files) {
+    const file = path.join(home, rel);
+    const bundled = await fs.readFile(file, 'utf8');
+    await fs.appendFile(file, 'manual edit');
+    const result = await applyAgents(['codex'], rotated, { home });
+    assert.deepEqual(result.applied, []);
+    assert.equal(result.failures[0].agentId, 'codex');
+    assert.equal(await fs.readFile(file, 'utf8'), bundled + 'manual edit');
+    assert.equal(await fs.readFile(config, 'utf8'), installed);
+    await fs.writeFile(file, bundled);
+  }
+  await apply(home, ['codex'], rotated);
+  assert.ok((await fs.readFile(config, 'utf8')).includes(rotated.apiKey));
+});
 
 test('Codex receives a plugin-owned image MCP that restores byte-exactly', async t => {
   const home = await homeFor(t);
@@ -92,7 +278,7 @@ test('Codex gets a plugin-owned image skill and keeps the bundled one disabled',
   assert.match(applied, /name = "imagegen"\nenabled = false/);
   assert.match(applied, /name = "mine"\nenabled = true/);
   const skill = await fs.readFile(path.join(home, '.codex/skills/wikivibe-images/SKILL.md'), 'utf8');
-  assert.match(skill, /^---\nname: wikivibe-images\n/);
+  assert.match(skill, /^---\r?\nname: wikivibe-images\r?\n/);
   assert.match(skill, /mcp__wikivibe_imagegen__generate_image/);
   // A rotation must not duplicate the gate and must keep the user's own rows.
   await apply(home, ['codex'], { ...value, apiKey: 'rotated-fixture-key' });
@@ -236,15 +422,15 @@ test('an image-only catalog does not replace an existing text route or an unrela
 
 test('retired MCP resources and registrations are removed while later model, project and other-server edits survive', async t => {
   const home = await homeFor(t);
-  const codexLaunch = await legacyResources(home, 'codex');
+  const codexLaunch = legacyLaunch(home, 'codex');
   const codex = `model = "gpt-6.1-sol"\n[mcp_servers.wikivibe_images]\ncommand = ${JSON.stringify(codexLaunch.command)}\nargs = ${JSON.stringify(codexLaunch.args)}\nenabled = false\n[mcp_servers.user_server]\ncommand = "user-tool"\n`;
   await legacy(home, 'codex', '.codex/config.toml', codex, 'model = "user-chat"\n');
   await put(home, '.codex/config.toml', codex.replace('model = "gpt-6.1-sol"', 'model = "gpt-image-2.5"'));
-  const ocLaunch = await legacyResources(home, 'opencode');
+  const ocLaunch = legacyLaunch(home, 'opencode');
   const oc = { model: 'user/chat', mcp: { timeout: { startup: 45000 }, servers: { wikivibe_images: { type: 'local', command: [ocLaunch.command, ...ocLaunch.args], disabled: true }, user_server: { type: 'local', command: ['user-tool'] } } } };
   await legacy(home, 'opencode', '.config/opencode/opencode.jsonc', JSON.stringify(oc), '{}');
   await put(home, '.config/opencode/opencode.jsonc', '// retain this comment\n' + JSON.stringify(oc));
-  const claudeLaunch = await legacyResources(home, 'claude');
+  const claudeLaunch = legacyLaunch(home, 'claude');
   const claude = { mcpServers: { wikivibe_images: { type: 'stdio', ...claudeLaunch }, user_server: { command: 'user-tool' } } };
   await legacy(home, 'claude', '.claude.json', JSON.stringify(claude), '{"mcpServers":{"user_server":{"command":"user-tool"}}}');
   claude.projects = { '/user/project': { disabledMcpServers: ['external'] } };
@@ -269,7 +455,7 @@ test('retired MCP resources and registrations are removed while later model, pro
 
 test('a user-edited retired script blocks the whole agent instead of deleting user code or its registration', async t => {
   const home = await homeFor(t);
-  const launch = await legacyResources(home, 'codex');
+  const launch = legacyLaunch(home, 'codex');
   const text = `model = "gpt-image-2.5"\n[mcp_servers.wikivibe_images]\ncommand = ${JSON.stringify(launch.command)}\nargs = ${JSON.stringify(launch.args)}\n`;
   await legacy(home, 'codex', '.codex/config.toml', text, null);
   const edited = 'retired-private-fixture\n// user change\n';
@@ -282,7 +468,7 @@ test('a user-edited retired script blocks the whole agent instead of deleting us
 
 test('an unedited retired Claude config returns its exact original bytes and removes its backup', async t => {
   const home = await homeFor(t);
-  const launch = await legacyResources(home, 'claude');
+  const launch = legacyLaunch(home, 'claude');
   const original = '{ "mcpServers": {"user_server":{"command":"user-tool"}}, "theme":"dark" }\n';
   const applied = JSON.parse(original);
   applied.mcpServers.wikivibe_images = { type: 'stdio', ...launch };
@@ -294,7 +480,6 @@ test('an unedited retired Claude config returns its exact original bytes and rem
 
 test('owned legacy resources never authorize removal of a changed launch command', async t => {
   const home = await homeFor(t);
-  await legacyResources(home, 'opencode');
   const original = '{"mcp":{"wikivibe_images":{"type":"local","command":["user-tool"]}}}';
   await legacy(home, 'opencode', '.config/opencode/opencode.json', original, '{}');
   await put(home, '.config/opencode/opencode.json', original + '\n');
@@ -306,7 +491,6 @@ test('owned legacy resources never authorize removal of a changed launch command
 
 test('user-deleted created legacy files remain absent and their backup records retire', async t => {
   const home = await homeFor(t);
-  await legacyResources(home, 'claude');
   await legacy(home, 'claude', '.claude.json', '{"mcpServers":{}}');
   for (const rel of ['.claude/wikivibe-images.mjs', '.claude/wikivibe-images.json', '.claude.json']) await fs.unlink(path.join(home, rel));
   await apply(home, ['claude']);
@@ -507,4 +691,10 @@ test('catalog diff and managed allowlists remove obsolete IDs but preserve later
   const text = await fs.readFile(path.join(home, omp), 'utf8');
   assert.match(text, /# user edit/);
   assert.deepEqual(parseDocument(text).toJS().enabledModels, ['other/user-choice', 'wikivibe/keep', 'wikivibe/new']);
+  // Restoring the original after a merge would erase both users' later edits.
+  const undo = await restoreAgents(['claude', 'omp'], { home });
+  assert.deepEqual(undo.restored, []);
+  assert.deepEqual(undo.failures.map(row => row.agentId).sort(), ['claude', 'omp']);
+  assert.equal(await fs.readFile(path.join(home, omp), 'utf8'), text);
+  assert.deepEqual((await readJSON(home, claude)).availableModels, ['user-choice', 'keep', 'user-later', 'new']);
 });
