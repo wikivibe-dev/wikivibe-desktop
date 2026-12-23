@@ -80,7 +80,7 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: linux
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           name: WikiVibe-Linux-amd64
           path: build/linux
@@ -146,7 +146,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           name: WikiVibe-Linux-amd64
       - name: Publish verified Debian package and AppImage
