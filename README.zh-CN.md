@@ -7,5 +7,5 @@
 - [下载应用](README.md#wikivibe-desktop)
 - [在 macOS 15 及以上版本安装](README.md#在-macos-上安装) · [配置菜单栏](README.md#macos-菜单栏)
 - [在 Linux amd64 上安装](README.md#在-linux-上安装) · [Linux 详细指南（俄文）](linux/README.md)
-- [API 密钥与代理配置](README.md#api-密钥与代理配置)
+- [API 密钥、在 Mac 上输入团队密钥与代理配置](README.md#api-密钥与代理配置)
 - [更新日志](CHANGELOG.md) · [参与开发](CONTRIBUTING.md#简体中文)

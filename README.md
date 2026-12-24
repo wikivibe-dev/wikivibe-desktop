@@ -72,6 +72,8 @@
 
 Карточка загружает все страницы `GET /api/v1/keys` через сессию приложения. Ключи скрыты и остаются в памяти до явной записи в настройки агента. `UserDefaults` хранит выбранный ID ключа, адрес API, агентов и бюджеты контекста отдельно для аккаунта, ключа и шлюза; секреты там не сохраняются.
 
+Если у активного командного ключа скрыто значение, выберите его в разделе «Командные» и вставьте полный ключ в защищённое поле. Проверьте, что это ключ нужной команды. Проверка каталога подтверждает доступ к моделям, но не принадлежность ключа. При смене ключа или обновлении списка поле очищается.
+
 Выберите ключ, адрес API и агентов, нажмите «Загрузить модели». Для каждой модели выберите локальный бюджет контекста (128K–2M) либо введите своё положительное число токенов, в том числе больше 2M. Затем «Предпросмотр изменений конфигурации…» показывает значения и файлы перед подтверждением. Проверка не запускает генерацию или платные запросы.
 
 **Контекст:** Codex получает `context_window` каталога, OpenCode — `limit.context`, oh-my-pi — `contextWindow`. Claude Code не получает произвольных лимитов: его `autoCompactWindow` — граница сжатия, а не вместимость сервера. Глобальный Codex `model_context_window`, OMP overrides и настройки проекта могут иметь приоритет. «Без переопределения» возвращает исходное значение в неизменённых управляемых файлах; поздние ручные правки контекста сохраняются. Это не безусловный сброс всех настроек клиента.
@@ -257,6 +259,8 @@ Only “Confirm and write files” starts a write. The key is stored **in plain 
 
 The card reads all pages of `GET /api/v1/keys` through the app session. Keys remain hidden and in memory until an explicit agent configuration write. `UserDefaults` stores the selected key ID, gateway, agents and per-model context budgets scoped by account/key/gateway, never secrets.
 
+If an active team key has a hidden value, select it under Team keys and paste the full key into the secure field. Verify the team yourself. The catalog check confirms model access only. Switching keys or reloading the list clears the field.
+
 Choose a key, gateway and agents, then click “Load models”. Select each model's local context budget (128K–2M) or enter a custom positive token count, including above 2M. “Preview configuration changes…” shows the values and files before confirmation. No inference or paid request is made for verification.
 
 **Context:** Codex uses catalog `context_window`, OpenCode `limit.context`, and oh-my-pi `contextWindow`. Claude Code receives no arbitrary context limit: its `autoCompactWindow` is a compaction threshold, not server capacity. Global Codex `model_context_window`, OMP overrides and project settings may take precedence. “No override” restores the baseline in unchanged managed files; later manual context edits survive. It is not an unconditional client-wide reset.
@@ -440,6 +444,8 @@ WikiVibe Desktop 支持 macOS 和 Linux。你可以在桌面小组件中查看�
 <details><summary>七种编程助手的配置、上下文限制与文件恢复</summary>
 
 卡片通过应用会话读取 `GET /api/v1/keys` 的所有分页。密钥保持隐藏，直到明确确认写入代理配置。`UserDefaults` 保存所选密钥 ID、网关、代理和按账号/密钥/网关隔离的各模型上下文预算，不保存密钥。
+
+如果有效团队密钥的值被隐藏，请在“团队密钥”中选择该项并在安全输入框中粘贴完整密钥。请自行确认所属团队，模型目录仅验证访问权限。切换密钥或重新加载列表会清空输入框。
 
 选择密钥、网关和代理后，点击“加载模型”。为各模型选择本地上下文预算（128K–2M），或输入自定义正整数 token 数，支持超过 2M。“预览配置更改…”在确认前显示数值和文件。检查不会执行推理或付费请求。
 
