@@ -30,11 +30,31 @@ struct WikiVibeAccountKey: Decodable, Identifiable, CustomStringConvertible, Cus
         guard let key, !key.isEmpty else { return name }
         return name.replacingOccurrences(of: key, with: "••••")
     }
+    private var active: Bool {
+        status == "active" && teamOwnerDisabled != true && (expiresAt.map { $0 > Date() } ?? true)
+    }
+    private static let mask = CharacterSet(charactersIn: "*•…")
+    var needsValue: Bool {
+        active && (key?.isEmpty != false || key?.rangeOfCharacter(from: Self.mask) != nil || key?.contains("...") == true)
+    }
     var isUsable: Bool {
-        guard status == "active", teamOwnerDisabled != true,
-              expiresAt.map({ $0 > Date() }) ?? true, let key, !key.isEmpty else { return false }
+        guard active, let key, !key.isEmpty else { return false }
         return key.count <= 4096 && !key.contains(where: { $0.isWhitespace || $0.isASCII && $0.asciiValue! < 32 })
-            && !key.contains("*") && !key.contains("•")
+            && key.rangeOfCharacter(from: Self.mask) == nil && !key.contains("...")
+    }
+
+    private static func validValue(_ value: String) -> Bool {
+        !value.isEmpty && value.utf8.count <= 4096 && value.first != "!" && !value.contains("$")
+            && !value.contains("*") && !value.contains("...") && value.utf8.allSatisfy { (33...126).contains($0) }
+            && value.range(of: "^[A-Z_][A-Z0-9_]*$", options: .regularExpression) == nil
+    }
+
+    func acceptsTeamValue(_ value: String) -> Bool {
+        guard needsValue, Self.validValue(value) else { return false }
+        guard let key, !key.isEmpty else { return true }
+        let fragments = key.replacingOccurrences(of: "...", with: "…").components(separatedBy: Self.mask)
+        let prefix = fragments.first ?? "", suffix = fragments.last ?? ""
+        return value.count > prefix.count + suffix.count && value.hasPrefix(prefix) && value.hasSuffix(suffix)
     }
     var protocols: [String]? {
         let configured = group?.allowedClientProtocols

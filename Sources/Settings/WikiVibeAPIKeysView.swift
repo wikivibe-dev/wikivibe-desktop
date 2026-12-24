@@ -65,10 +65,19 @@ struct WikiVibeAPIKeysView: View {
                                 identifier: "keys.selection", title: { id in
                     guard let id, let key = model.keys.first(where: { $0.id == id }) else { return L10n.t("Choose an API key") }
                     return key.displayName.isEmpty ? L10n.t("Key #\(key.id)") : key.displayName
-               }, enabled: { id in id == nil || model.keys.first(where: { $0.id == id })?.isUsable == true })
+               }, enabled: { id in id == nil || model.keys.first(where: { $0.id == id }).map(model.canSelect) == true })
             if let key = model.selectedKey {
-                Text(key.isUsable ? L10n.t("Active key · value hidden") : L10n.t("This key is inactive, expired, or unavailable."))
-                    .font(.caption).foregroundStyle(.secondary)
+                if model.scope == .team && key.needsValue {
+                    SecureField(L10n.t("Full team API key"), text: Binding(get: { model.teamValue }, set: model.enterTeamValue))
+                        .privacySensitive().id(key.id)
+                    Text(!model.teamValue.isEmpty && !model.hasCredential
+                         ? L10n.t("Check the key format and the visible parts of the selected key.")
+                         : L10n.t("Paste the full key from your team. The gateway checks model access before installation."))
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text(key.isUsable ? L10n.t("Active key · value hidden") : L10n.t("This key is inactive, expired, or unavailable."))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 if let protocols = key.protocols {
                     Text(L10n.t("Allowed protocols: \(protocols.joined(separator: ", "))"))
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -112,7 +121,7 @@ struct WikiVibeAPIKeysView: View {
             .buttonStyle(SettingsButtonStyle(kind: .prominent, dashboard: true))
             .controlSize(.regular)
             .accessibilityIdentifier("keys.loadModels")
-            .disabled(model.isBusy || model.selectedKey?.isUsable != true)
+            .disabled(model.isBusy || !model.hasCredential)
             if !model.models.isEmpty { modelSelection }
             if model.effectiveAgents.contains(.opencode) {
                 Toggle(L10n.t("Combine identical WikiVibe routes in OpenCode"), isOn: $model.mergeOpenCodeRoutes)

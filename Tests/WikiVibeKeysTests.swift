@@ -59,6 +59,89 @@ final class WikiVibeKeysTests: XCTestCase {
         XCTAssertTrue(model.models.isEmpty && model.selectedModels.isEmpty)
     }
 
+    func testHiddenTeamKeyRequiresMatchingInputAndGatewayApproval() async throws {
+        let fixture = KeysAuthFixture(refreshStarted: nil)
+        let auth = WikiVibeAuthCoordinator(api: fixture, store: KeysStore(fixture.initial))
+        await auth.restore(); auth.stopWalletPolling()
+        let service = api { request in
+            if request.url?.path == "/v1/models" {
+                guard request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture-team-1234" else { return (403, "") }
+                return (200, #"{"data":[{"id":"team/chat"}]}"#)
+            }
+            return (200, #"{"code":0,"data":{"pages":1,"items":[{"id":1,"name":"Engineering","key":"fixture-****1234","status":"active"},{"id":2,"name":"Missing","status":"active"},{"id":3,"name":"Disabled","team_owner_disabled":true,"status":"active"},{"id":4,"name":"Expired","status":"active","expires_at":"2020-01-01T00:00:00Z"},{"id":5,"name":"Inactive","status":"inactive"}]}}"#)
+        }
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        defer { defaults.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: home) }
+        let model = WikiVibeKeysController(api: service, service: WikiVibeAgentService(home: home), defaults: defaults)
+        await model.load(auth: auth)
+        XCTAssertFalse(model.keys.contains(where: model.canSelect))
+        await model.changeScope(.team, auth: auth)
+        XCTAssertEqual(model.keys.filter(model.canSelect).map(\.id), [1, 2])
+        model.selectedKeyID = 1
+        try await checkTeamField(auth: auth, model: model, defaults: defaults)
+        for invalid in ["", "fixture-****1234", "fixture-...1234", "wrong-team-1234", "fixture-team-4567", "fixture-$KEY1234"] {
+            model.enterTeamValue(invalid)
+            XCTAssertFalse(model.hasCredential)
+        }
+        model.enterTeamValue("fixture-denied-1234")
+        await model.prepare(auth: auth, installing: .pi)
+        XCTAssertNil(model.preview)
+        XCTAssertEqual(model.error, WikiVibeKeysError.keyDenied.localizedDescription)
+        model.enterTeamValue("fixture-team-1234\n")
+        await model.loadModels(auth: auth)
+        XCTAssertEqual(model.models.map(\.id), ["team/chat"])
+        await model.prepare(auth: auth, installing: .pi)
+        XCTAssertNotNil(model.preview)
+        model.enterTeamValue("")
+        XCTAssertNil(model.preview)
+        XCTAssertTrue(model.models.isEmpty)
+        model.enterTeamValue("fixture-team-1234")
+        model.selectedKeyID = 2
+        XCTAssertFalse(model.hasCredential)
+        model.enterTeamValue("fixture-team-1234")
+        XCTAssertTrue(model.hasCredential)
+        await model.load(auth: auth)
+        XCTAssertFalse(model.hasCredential)
+        model.enterTeamValue("fixture-team-1234")
+        await model.changeScope(.personal, auth: auth)
+        XCTAssertTrue(model.teamValue.isEmpty)
+        XCTAssertFalse(String(describing: defaults.persistentDomain(forName: suite)).contains("fixture-team-1234"))
+    }
+
+    private func checkTeamField(auth: WikiVibeAuthCoordinator, model: WikiVibeKeysController, defaults: UserDefaults) async throws {
+        let original = L10n.defaults
+        L10n.defaults = defaults
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 395), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close(); L10n.defaults = original }
+        func secureField(in view: NSView) -> NSSecureTextField? {
+            if let field = view as? NSSecureTextField { return field }
+            for child in view.subviews {
+                if let field = secureField(in: child) { return field }
+            }
+            return nil
+        }
+        for language in [AppLanguage.russian, .english, .simplifiedChinese] {
+            L10n.apply(language)
+            XCTAssertEqual(Preferences(defaults: defaults).language, language)
+            let view = NSHostingView(rootView: ScrollView { WikiVibeAPIKeysView(auth: auth, model: model).padding() }.frame(width: 460, height: 395))
+            window.contentView = view
+            window.orderFront(nil)
+            try await Task.sleep(for: .milliseconds(150))
+            let field = try XCTUnwrap(secureField(in: view))
+            XCTAssertFalse(field.visibleRect.isEmpty)
+            let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            let image = XCTAttachment(image: NSImage(cgImage: try XCTUnwrap(bitmap.cgImage), size: view.bounds.size))
+            image.name = "TeamField-" + language.rawValue
+            image.lifetime = .keepAlways
+            add(image)
+        }
+    }
+
     func testContextPreferencesAreScopedAndPreviewChangesRequireConfirmation() async throws {
         let fixture = KeysAuthFixture(refreshStarted: nil)
         let auth = WikiVibeAuthCoordinator(api: fixture, store: KeysStore(fixture.initial))
@@ -491,7 +574,11 @@ final class WikiVibeKeysTests: XCTestCase {
         try await exerciseInstallation(fails: false, changeSelection: true)
     }
 
-    private func exerciseInstallation(fails: Bool, changeSelection: Bool) async throws {
+    func testInstallWithMaskedTeamKeyWritesOnlyConfirmedValue() async throws {
+        try await exerciseInstallation(fails: false, changeSelection: false, team: true)
+    }
+
+    private func exerciseInstallation(fails: Bool, changeSelection: Bool, team: Bool = false) async throws {
         let fixture = KeysAuthFixture(refreshStarted: nil)
         let auth = WikiVibeAuthCoordinator(api: fixture, store: KeysStore(fixture.initial))
         await auth.restore(); auth.stopWalletPolling()
@@ -499,6 +586,9 @@ final class WikiVibeKeysTests: XCTestCase {
             if request.url?.path == "/v1/models" {
                 XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer chosen-fixture-key")
                 return (200, #"{"data":[{"id":"chosen-model"},{"id":"ali/second-model"}]}"#)
+            }
+            if request.url?.query?.contains("scope=team") == true {
+                return (200, #"{"code":0,"data":{"pages":1,"items":[{"id":2,"name":"Engineering","key":"chosen-••••-key","status":"active"}]}}"#)
             }
             return (200, #"{"code":0,"data":{"pages":1,"items":[{"id":1,"name":"first","key":"unused-fixture-key","status":"active"},{"id":2,"name":"chosen","key":"chosen-fixture-key","status":"active"}]}}"#)
         }
@@ -510,8 +600,12 @@ final class WikiVibeKeysTests: XCTestCase {
         let started = expectation(description: "installer started")
         let installer = SuspendedInstaller(started: started, fails: fails)
         let controller = WikiVibeKeysController(api: api, service: WikiVibeAgentService(home: home), defaults: defaults, installer: installer)
-        await controller.load(auth: auth)
+        if team { await controller.changeScope(.team, auth: auth) } else { await controller.load(auth: auth) }
         controller.selectedKeyID = 2
+        if team {
+            XCTAssertFalse(controller.hasCredential)
+            controller.enterTeamValue("chosen-fixture-key")
+        }
         controller.agents = [.codex, .claude]
         await controller.prepare(auth: auth, installing: .pi)
         XCTAssertNotNil(controller.preview)

@@ -47,7 +47,7 @@ struct WikiVibeAgentInstallView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .buttonStyle(SettingsButtonStyle(dashboard: true))
-                    .disabled(model.isBusy || model.selectedKey?.isUsable != true || !agent.supports(model.selectedKey?.protocols) || WikiVibeAgentService.nodeURL == nil)
+                    .disabled(model.isBusy || !model.hasCredential || !agent.supports(model.selectedKey?.protocols) || WikiVibeAgentService.nodeURL == nil)
                     .accessibilityIdentifier("agents.install.\(agent.rawValue)")
                     if !agent.supports(model.selectedKey?.protocols) {
                         Text(L10n.t("Protocol not allowed")).font(.caption2).foregroundStyle(AccountControlPalette.ink(.warning, colorScheme))
