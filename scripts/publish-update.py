@@ -133,6 +133,7 @@ def repair_feed():
     directory.mkdir(parents=True)
     dmg = download(tag, f"WikiVibe-preview{build}.dmg", directory)
     appcast = directory / "appcast.xml"
+    run("bash", "scripts/developer-id.sh", "verify", str(dmg))
     # A fresh directory: generate_appcast would otherwise merge a copied feed
     # and keep the stale download URL it is meant to replace.
     run(str(TOOLS / "generate_appcast"), "--ed-key-file", "-", "--maximum-deltas", "0",
@@ -166,6 +167,7 @@ def publish():
     if existing is None:
         if not dmg.is_file():
             raise RuntimeError("Built DMG is missing")
+        run("bash", "scripts/developer-id.sh", "verify", str(dmg))
         # No key file or Keychain entry: Sparkle reads the seed through stdin.
         run(str(TOOLS / "generate_appcast"), "--ed-key-file", "-", "--maximum-deltas", "0",
             "--maximum-versions", "1", "--download-url-prefix",
@@ -175,7 +177,7 @@ def publish():
         notes = Path("build/update-notes.md")
         notes.write_text(f"WikiVibe {marketing}, build {build}.\n\n"
                          "Universal arm64/x86_64, macOS 15+. Signed Sparkle updates; choose Update in Settings. "
-                         "Ad-hoc signed, not notarized. Existing builds without an updater need one manual installation.\n\n"
+                         "Developer ID signed and notarized. The first upgrade from ad-hoc signing may require Keychain approval. Existing builds without an updater need one manual installation.\n\n"
                          f"Commit: {os.environ['GITHUB_SHA']}\n\nSHA-256: `{checksum.read_text().split()[0]}`\n")
         # A draft hides incomplete uploads. Existing versioned assets are never replaced.
         run("gh", "release", "create", tag, str(dmg), str(checksum), str(appcast),
@@ -185,6 +187,7 @@ def publish():
         # Resume a failed feed publication using the original assets, never a rebuild.
         for name in (dmg.name, checksum.name, appcast.name):
             download(tag, name, archives)
+        run("bash", "scripts/developer-id.sh", "verify", str(dmg))
         verify(appcast, dmg, build, secret)
         if checksum.read_text().split()[0] != hashlib.sha256(dmg.read_bytes()).hexdigest():
             raise RuntimeError("Original release checksum does not match its archive")

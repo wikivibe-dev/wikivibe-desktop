@@ -7,6 +7,8 @@ on:
       - project.yml
       - .github/workflows/release.yml
       - scripts/publish-update.py
+      - scripts/developer-id.sh
+      - scripts/stage-app.sh
   workflow_dispatch:
     inputs:
       repair_feed:
@@ -44,11 +46,21 @@ jobs:
       - name: Test updater behavior, account layout and native adapters
         if: steps.plan.outputs.build_required == 'true'
         run: make test TEST_FLAGS='-only-testing:WikiVibeTests/UpdaterOutcomeTests -only-testing:WikiVibeTests/UpdateOutcomeTests -only-testing:WikiVibeTests/WikiVibeKeysTests -only-testing:WikiVibeTests/WikiVibePerformanceTests -only-testing:WikiVibeTests/AccountWindowLayoutTests'
-      - name: Build universal DMG
+      - name: Build universal app
         if: steps.plan.outputs.build_required == 'true'
         run: |
-          mkdir -p build/updates
-          make dmg DMG=build/updates/WikiVibe-preview${{ steps.plan.outputs.build }}.dmg
+          bash Tests/developer-id.sh
+          make release
+      - name: Sign and notarize app and disk image
+        if: steps.plan.outputs.build_required == 'true'
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          DEVELOPER_ID_P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: bash scripts/developer-id.sh build build/updates/WikiVibe-preview${{ steps.plan.outputs.build }}.dmg
       - name: Resolve Sparkle tools when resuming publication
         if: steps.plan.outputs.publish == 'true' && steps.plan.outputs.build_required != 'true'
         run: |
@@ -57,6 +69,7 @@ jobs:
       - name: Sign, publish version, then advance appcast
         if: steps.plan.outputs.publish == 'true'
         env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: python3 scripts/publish-update.py publish
 
@@ -77,5 +90,6 @@ jobs:
           xcodebuild -resolvePackageDependencies -project WikiVibe.xcodeproj -scheme WikiVibe -derivedDataPath build/DerivedData
       - name: Rebuild signed appcast for the current build
         env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: python3 scripts/publish-update.py repair-feed
