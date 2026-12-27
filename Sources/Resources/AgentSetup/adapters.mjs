@@ -470,7 +470,7 @@ function tomlConfig(text, value, root, merge = false) {
     }
   }
   const models = value.models.filter(model => !isImageModel(model));
-  const settings = { model_catalog_json: path.join(root, '.codex/wikivibe-models.json') };
+  const settings = { model_catalog_json: path.join(root, value.codexCatalogPath) };
   if (models.length) {
     settings.model = value.models.some(({ id }) => id === currentModel) ? currentModel : models[0].id;
     settings.model_provider = 'wikivibe';
@@ -660,7 +660,7 @@ function render(agent, rel, bytes, value, root, merge = false, providerId = 'wik
     }
     // The catalog is plugin-owned: later edits are never overwritten.
     if (rel.endsWith('wikivibe-models.json')) {
-      if (bytes !== null) fail(merge ? conflict(agent.label) : 'Codex: файл wikivibe-models.json уже существует и не принадлежит плагину.');
+      if (bytes !== null) fail(merge ? conflict(agent.label) : `Codex: файл ${path.basename(rel)} уже существует и не принадлежит плагину.`);
       return json(codexCatalog(value.models));
     }
     const configured = tomlConfig(text, value, root, merge);
@@ -826,6 +826,23 @@ function owned(current, record) {
   if (current?.hash === record.nextHash && current.mode === 0o600) return true;
   return record.original === null ? current === null : current?.hash === record.original.hash && current.mode === record.original.mode;
 }
+const CODEX_CATALOG = '.codex/wikivibe-models.json';
+const CODEX_DESKTOP_CATALOG = '.codex/desktop-wikivibe-models.json';
+
+async function codexCatalogPath(root, agent, restore) {
+  // Once switched, keep the same path for reapply and restore, even if the old file disappears.
+  const alternate = path.join(root, CODEX_DESKTOP_CATALOG);
+  if (await readBackup(root, agent, CODEX_DESKTOP_CATALOG, alternate)) return CODEX_DESKTOP_CATALOG;
+  if (restore) return CODEX_CATALOG;
+  const target = path.join(root, CODEX_CATALOG);
+  const backup = await readBackup(root, agent, CODEX_CATALOG, target);
+  if (backup?.record.state === 'active' && backup.record.original === null) {
+    const current = await snapshot(root, target);
+    if (current && !owned(current, backup.record)) return CODEX_DESKTOP_CATALOG;
+  }
+  return CODEX_CATALOG;
+}
+
 async function nativePaths(root, agent) {
   if (agent.id === 'opencode') {
     const jsonc = '.config/opencode/opencode.jsonc';
@@ -834,7 +851,6 @@ async function nativePaths(root, agent) {
     if (a && b) fail('OpenCode: одновременно существуют opencode.json и opencode.jsonc; устраните неоднозначность.');
     return withImagePaths(agent, [b ? jsonc : agent.rel]);
   }
-  if (agent.id === 'codex') return withImagePaths(agent, [agent.rel, '.codex/wikivibe-models.json', '.codex/wikivibe.config.toml', IMAGE_MCP_SCRIPT, IMAGE_SKILL]);
   if (agent.id === 'pi') return managedPaths(agent);
   if (agent.id !== 'omp') return withImagePaths(agent, [agent.rel]);
   const result = [];
@@ -961,7 +977,15 @@ async function plans(root, agents, value, restore = false) {
       const agentValue = restore ? undefined : { ...value, models: value.models.filter(model => compatible(agent, value, model)) };
       if (!restore && !agentValue.models.length) fail('Нет моделей, совместимых с протоколом агента.');
       // Restore looks at both supported YAML spellings, independent of which exists now.
-      const rels = restore ? managedPaths(agent) : await nativePaths(root, agent);
+      let rels;
+      if (agent.id === 'codex') {
+        const catalog = await codexCatalogPath(root, agent, restore);
+        if (agentValue) agentValue.codexCatalogPath = catalog;
+        // Install the catalog before switching the active config to it.
+        rels = withImagePaths(agent, [catalog, agent.rel, '.codex/wikivibe.config.toml', IMAGE_MCP_SCRIPT, IMAGE_SKILL]);
+      } else {
+        rels = restore ? managedPaths(agent) : await nativePaths(root, agent);
+      }
       const scriptRel = imagePaths(agent)[0];
       const priorImages = !restore && scriptRel ? await readBackup(root, agent, scriptRel, path.join(root, scriptRel)) : null;
       for (const rel of rels) {
@@ -1095,7 +1119,6 @@ function managedPaths(agent) {
   if (agent.id === 'pi' && process.platform === 'linux') return [agent.rel, '.pi/agent/auth.json', '.pi/agent/settings.json'];
   if (agent.id === 'opencode') return withImagePaths(agent, [agent.rel, '.config/opencode/opencode.jsonc']);
   if (agent.id === 'omp') return ['.omp/agent/models.yml', '.omp/agent/models.yaml', '.omp/agent/config.yml', '.omp/agent/config.yaml'];
-  if (agent.id === 'codex') return withImagePaths(agent, [agent.rel, '.codex/wikivibe-models.json', '.codex/wikivibe.config.toml', IMAGE_MCP_SCRIPT, IMAGE_SKILL]);
   return withImagePaths(agent, [agent.rel]);
 }
 export async function previewRestoreAgents(agentIds, { home = homedir() } = {}) {

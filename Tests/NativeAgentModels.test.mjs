@@ -57,6 +57,45 @@ async function legacyResources(home, agent) {
   return { command: process.execPath, args: ['wikivibe-images.mjs', 'wikivibe-images.json'].map(name => path.join(home, directory, name)) };
 }
 
+test('Codex refreshes a team catalog without overwriting external edits', async t => {
+  const home = await homeFor(t);
+  const original = '.codex/wikivibe-models.json';
+  const alternate = '.codex/desktop-wikivibe-models.json';
+  const edited = '{"models":[{"slug":"external"}]}';
+  await apply(home, ['codex']);
+  await put(home, original, edited);
+  const team = { ...value, models: [{ id: 'cld/claude-sonnet-5' }] };
+  const preview = await previewAgents(['codex'], team, { home });
+  assert.deepEqual(preview.failures, []);
+  assert.ok(preview.changes.some(row => row.path === path.join(home, alternate)));
+  assert.ok(!preview.changes.some(row => row.path === path.join(home, original)));
+  await apply(home, ['codex'], team);
+  const config = await fs.readFile(path.join(home, '.codex/config.toml'), 'utf8');
+  assert.ok(config.includes(`model_catalog_json = "${path.join(home, alternate)}"`));
+  assert.deepEqual((await readJSON(home, alternate)).models.map(m => m.slug), ['cld/claude-sonnet-5']);
+  await apply(home, ['codex']);
+  assert.deepEqual((await readJSON(home, alternate)).models.map(m => m.slug), ids);
+  assert.deepEqual((await restoreAgents(['codex'], { home })).failures, []);
+  await assert.rejects(fs.stat(path.join(home, alternate)), { code: 'ENOENT' });
+  assert.equal(await fs.readFile(path.join(home, original), 'utf8'), edited);
+});
+
+test('Codex refuses to overwrite a foreign or edited alternate catalog', async t => {
+  const home = await homeFor(t);
+  await apply(home, ['codex']);
+  await put(home, '.codex/wikivibe-models.json', '{}');
+  const alternate = '.codex/desktop-wikivibe-models.json';
+  for (const managed of [false, true]) {
+    if (managed) await apply(home, ['codex']);
+    await put(home, alternate, '{"models":[]}');
+    const result = await applyAgents(['codex'], value, { home });
+    assert.deepEqual(result.failures.map(row => row.agentId), ['codex']);
+    assert.deepEqual(result.applied, []);
+    assert.deepEqual(await readJSON(home, alternate), { models: [] });
+    await fs.unlink(path.join(home, alternate));
+  }
+});
+
 test('Codex receives a plugin-owned image MCP that restores byte-exactly', async t => {
   const home = await homeFor(t);
   const original = 'model = "keep-me"\n\n[mcp_servers.user_tool]\ncommand = "user-binary"\n';
