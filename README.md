@@ -64,6 +64,8 @@
 
 ### API-ключи и настройка агентов
 
+Если созданный виджетом каталог Codex изменён извне, подтвердите повторную настройку. Виджет сохранит изменённый файл и подключит `desktop-wikivibe-models.json`. Перезапустите Codex.
+
 Настройка требует локальный **Node.js 22+**: `/opt/homebrew/bin/node`, `/usr/local/bin/node` или унаследованный приложением `PATH`. Адаптеры и парсеры поставляются с приложением, ничего не скачивается при применении конфигурации. Без Node.js доступен список ключей, но не запись настроек. Блок установки отдельно ищет исполняемый файл и проверяет `--version` до записи; он скачивает стороннюю программу только после подтверждения. Нестандартные домашние папки агентов, настройки проекта, переменные окружения и управляемые политики могут переопределять стандартные файлы; SSH и WSL не настраиваются.
 
 Запись начинается только после «Подтвердить и записать файлы». Ключ записывается **открытым текстом**; файлы имеют права `0600`. Копии исходных файлов лежат рядом в `.wikivibe-gateway-backups` с правами `0700` на папку и `0600` на файлы; они тоже могут содержать секреты. Каждый файл записывается отдельно: возможен частичный результат с перечнем изменённых файлов и ошибок. «Посмотреть восстановление из копий…» также требует подтверждения и не перезаписывает последующие пользовательские правки. Сложные/неоднозначные форматы, небезопасные ссылки и конфликты не заменяются автоматически. Каталог не доказывает поддержку tools, streaming, reasoning или генерации изображений.
@@ -249,6 +251,8 @@ The reset-arrow button restores the original layout, spacing, card order and vis
 
 ### API keys and agent configuration
 
+If another tool changed the Codex catalog created by the widget, confirm setup again. The widget keeps the edited file and switches Codex to `desktop-wikivibe-models.json`. Restart Codex.
+
 Configuration requires local **Node.js 22+**, found at `/opt/homebrew/bin/node`, `/usr/local/bin/node`, or on the app's inherited `PATH`. Adapters and parsers ship with the app; configuration writes do not download code. Without Node.js the key list remains available, but configuration writes are unavailable. The installation panel separately detects executables and checks `--version` before writing; third-party software is downloaded only after confirmation. Custom agent homes, project settings, environment variables and managed policies can override these standard files; SSH and WSL are not configured.
 
 Only “Confirm and write files” starts a write. The key is stored **in plain text**, with file permissions `0600`. Original-file backups are stored beside the configuration in `.wikivibe-gateway-backups`, using directory permissions `0700` and file permissions `0600`; backups may also contain secrets. Each file is written separately, so a partial result lists changed files and failures. “Preview restoring agent backups…” also requires confirmation and refuses to overwrite later user edits. Complex/ambiguous formats, unsafe links and conflicts are not replaced automatically. The catalog does not prove tools, streaming, reasoning or image-generation support.
@@ -432,6 +436,8 @@ WikiVibe Desktop 支持 macOS 和 Linux。你可以在桌面小组件中查看�
 重置箭头恢复初始布局、间距、卡片顺序和显示状态，不改变登录、语言、小组件的位置/大小/显示方式，也不改变已保存的窗口大小。隐藏余额卡片不会更改余额数据或刷新频率。
 
 ### API 密钥与代理配置
+
+如果其他工具修改了小组件创建的 Codex 模型目录，请再次确认配置。小组件会保留已修改的文件，并改用 `desktop-wikivibe-models.json`。请重启 Codex。
 
 配置需要本机 **Node.js 22+**，应用从 `/opt/homebrew/bin/node`、`/usr/local/bin/node` 或继承的 `PATH` 查找。适配器与解析器随应用提供，写入配置时不下载代码。没有 Node.js 仍可查看密钥，但无法写入代理配置。安装面板单独检测可执行文件并在写入前验证 `--version`；只在确认后下载第三方软件。自定义代理目录、项目设置、环境变量和托管策略可能覆盖标准文件；不配置 SSH 或 WSL。
 
