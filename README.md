@@ -29,7 +29,7 @@
 
 ### Строка меню macOS
 
-Нажмите значок WikiVibe рядом с часами. Отмечайте показатели в нужном порядке прямо в меню. Повторный щелчок убирает показатель, «Только значок» убирает все. Здесь же можно отключить подписи, сократить числа и выбрать размер шрифта (10–16 пт). Чтобы оставить один информер, отключите открытие окна при запуске, нажмите «Скрыть виджет» и закройте окно. Модель TPS можно сменить в «Настроить окно» → «Строка меню».
+Нажмите значок WikiVibe рядом с часами. Семь вкладок позволяют менять настройки, смотреть статистику и управлять агентами без отдельного окна. Поиск — ⌘K. На вкладке «Информер» отмечайте показатели в нужном порядке. Повторный щелчок убирает показатель, «Только значок» убирает все. Здесь же можно отключить подписи, сократить числа, выбрать размер шрифта (10–16 пт) и модель TPS. «Виджет» → «Только информер» скрывает виджет и отключает открытие окна при запуске. Полное окно доступно через «Открыть аккаунт».
 
 В строке «Награды за чекины» видна сумма за всё время. Календарь рядом с суммой означает, что сегодня можно получить награду. Нажмите «Ежедневный чекин», чтобы открыть страницу в браузере. Нулевой бонусный баланс скрыт.
 
@@ -216,7 +216,7 @@ Sign in through your system browser. macOS stores the session in Keychain. On Li
 
 ### macOS menu bar
 
-Click WikiVibe near the clock and select readings in display order without closing the menu. Click again to remove one, or choose Icon only to clear all. Toggle labels, compact counts and set the font size (10–16 pt) here. For menu-bar-only mode, disable opening at launch, hide the widget and close the window. Choose a TPS model under Customize window → Menu bar.
+Click WikiVibe near the clock to access seven tabs for settings, statistics and agents. Search with ⌘K. Under Informer, select readings in display order. Click again to remove one, or choose Icon only to clear all. Toggle labels, compact counts, set the font size (10–16 pt) and choose a TPS model here. Widget → Menu bar only hides the widget and disables opening the window at launch. Open account still opens the full window.
 
 Check-in rewards shows lifetime earnings. A calendar beside the total means today's reward is available. Click Daily check-in to open the page in your browser. A zero bonus balance is hidden.
 
@@ -402,7 +402,7 @@ WikiVibe Desktop 支持 macOS 和 Linux。你可以在桌面小组件中查看�
 
 “累计签到奖励”显示历次签到所得的总额。金额旁的日历图标表示今天可领取奖励。点击“每日签到”在浏览器中打开领取页面。奖励余额为零时隐藏该余额。
 
-点击时钟旁的 WikiVibe 图标，按显示顺序选择指标，菜单不会关闭。再次点击取消选择，或选择“仅图标”清空所有指标。可隐藏标签、缩写数量并设置字号（10–16 磅）。如只需菜单栏，请禁用启动时打开账户窗口、隐藏小组件并关闭窗口。可在“自定义窗口”→“菜单栏”选择 TPS 模型。
+点击时钟旁的 WikiVibe 图标，在七个标签页中更改设置、查看统计和管理助手。按 ⌘K 搜索。在“菜单栏”中按显示顺序选择指标。再次点击取消选择，或选择“仅图标”清空所有指标。可隐藏标签、缩写数量、设置字号（10–16 磅）和选择 TPS 模型。“小组件”→“仅菜单栏”会隐藏小组件并禁止启动时打开账户窗口。“打开账户”仍可打开完整窗口。
 
 “统计”标签页可见时每 60 秒自动刷新。切换标签页或隐藏窗口会暂停报告刷新。
 

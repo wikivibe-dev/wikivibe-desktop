@@ -91,7 +91,7 @@ struct MenuBarInformer: Codable, Equatable {
 @MainActor
 final class InformerValues: ObservableObject {
     @Published var values: [InformerMetric: String] = [:]
-    @Published var checkIn = CheckIn()
+    @Published var selection = InformerTab.widget
 }
 
 struct InformerOptions: View {
@@ -113,15 +113,16 @@ struct InformerOptions: View {
     }
 }
 
-// One custom menu item handles repeated clicks without ending AppKit menu tracking.
 struct InformerMenu: View {
     @ObservedObject var preferences: Preferences
     @ObservedObject var readings: InformerValues
-    var showBonus = false
+    @ObservedObject var performance: WikiVibePerformanceStore
+    let showBonus: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ForEach(InformerMetric.allCases.filter { $0 != .bonus || showBonus }) { metric in
+        let metrics = InformerMetric.allCases.filter { $0 != .bonus || showBonus }
+        VStack(alignment: .leading, spacing: 1) {
+            ForEach(metrics) { metric in
                 let selected = preferences.informer.metrics.contains(metric)
                 Button { preferences.informer.toggle(metric) } label: {
                     HStack(alignment: .firstTextBaseline, spacing: 7) {
@@ -134,21 +135,31 @@ struct InformerMenu: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityIdentifier("informer.metric." + metric.rawValue)
             }
-            Link(destination: CheckIn.page) {
-                HStack {
-                    Image(nsImage: CheckInIcon.calendar).resizable().frame(width: 14, height: 14)
-                    Text(L10n.t("Daily check-in"))
-                    Spacer()
-                    Text(readings.checkIn.statusText)
-                    Image(systemName: "arrow.up.right").font(.caption)
-                }.frame(height: 22).contentShape(Rectangle())
-            }.buttonStyle(.plain)
-            Divider()
+            Divider().padding(.vertical, 8)
             InformerOptions(info: $preferences.informer)
-            Toggle(L10n.t("Open account window at launch"), isOn: $preferences.informer.openAtLaunch)
+            InformerModelPicker(preferences: preferences, performance: performance)
         }
-        .lineLimit(1).padding(.horizontal, 16).padding(.vertical, 8).frame(width: 350)
+    }
+}
+
+private struct InformerModelPicker: View {
+    @ObservedObject var preferences: Preferences
+    @ObservedObject var performance: WikiVibePerformanceStore
+
+    var body: some View {
+        if preferences.informer.metrics.contains(.speed) {
+            if let current = preferences.informer.model(in: performance.selectedIDs) {
+                Picker("TPS", selection: Binding(get: { current }, set: { preferences.informer.modelID = $0 })) {
+                    ForEach(performance.selectedIDs, id: \.self) { id in
+                        Text(performance.models.first { $0.id == id }?.displayName ?? id).tag(id)
+                    }
+                }
+            } else {
+                Text(L10n.t("Select a model in the speed card first.")).foregroundStyle(.secondary)
+            }
+        }
     }
 }
 
@@ -190,17 +201,7 @@ struct InformerSettings: View {
                     }
                 }.frame(height: 22)
             }
-            if selected.contains(.speed) {
-                if let current = preferences.informer.model(in: performance.selectedIDs) {
-                    Picker("TPS", selection: Binding(get: { current }, set: { preferences.informer.modelID = $0 })) {
-                        ForEach(performance.selectedIDs, id: \.self) { id in
-                            Text(performance.models.first { $0.id == id }?.displayName ?? id).tag(id)
-                        }
-                    }
-                } else {
-                    Text(L10n.t("Select a model in the speed card first.")).foregroundStyle(.secondary)
-                }
-            }
+            InformerModelPicker(preferences: preferences, performance: performance)
         }
         .padding(20).frame(width: 390)
     }
