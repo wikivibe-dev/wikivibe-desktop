@@ -212,9 +212,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
             return
         }
         guard let preferences else { return }
-        let available = button.window?.screen?.visibleFrame.height ?? 720
+        guard let screen = button.window?.screen else { return }
+        let available = screen.visibleFrame
+        let size = CGSize(width: min(504, available.width - 24), height: min(652, available.height - 38))
         let panel = InformerPanelContext(
-            readings: menuReadings, height: min(652, max(300, available - 38)),
+            readings: menuReadings, size: size,
             close: { [weak self] in self?.informerPopover.performClose(nil) },
             openWindow: { [weak self] tab in
                 self?.informerPopover.close()
@@ -227,8 +229,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
         informerPopover.delegate = self
         informerPopover.behavior = .transient
         informerPopover.animates = false
-        informerPopover.contentViewController = NSHostingController(rootView: WikiVibeAccountView(
+        let host = NSHostingController(rootView: WikiVibeAccountView(
             auth: auth, preferences: preferences, performance: performance, updater: updater, panel: panel))
+        // AppKit positions the arrow using the initial size, before SwiftUI finishes layout.
+        host.sizingOptions = []
+        host.preferredContentSize = size
+        informerPopover.contentViewController = host
+        informerPopover.contentSize = size
         menuOpen = true
         auth.refreshCheckIn()
         updateLocalizedSurface()
@@ -240,10 +247,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
             updateLocalizedSurface()
             return
         }
-        informerPopover.contentViewController?.view.window?.makeKey()
+        guard let window = host.view.window else { return }
+        for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(keepInformerOnScreen), name: name, object: window)
+        }
+        keepInformerOnScreen(nil)
+        window.makeKey()
+    }
+
+    @objc private func keepInformerOnScreen(_ notification: Notification?) {
+        guard let window = informerPopover.contentViewController?.view.window,
+              let bounds = statusItem?.button?.window?.screen?.visibleFrame else { return }
+        let frame = window.frame
+        let x = max(bounds.minX, min(frame.minX, bounds.maxX - frame.width))
+        if x != frame.minX {
+            window.setFrameOrigin(NSPoint(x: x, y: frame.minY))
+        }
     }
 
     func popoverDidClose(_ notification: Notification) {
+        for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
+            NotificationCenter.default.removeObserver(self, name: name, object: informerPopover.contentViewController?.view.window)
+        }
         informerPopover.contentViewController = nil
         menuOpen = false
         updateLocalizedSurface()
