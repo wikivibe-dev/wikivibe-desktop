@@ -50,6 +50,15 @@ final class DashboardEdgeTests: XCTestCase {
         defer { delegate.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification)) }
         let button = try XCTUnwrap(delegate.statusItem?.button)
         try await openPanel(button, delegate)
+        let bounds = try XCTUnwrap(button.window?.screen?.visibleFrame)
+        let panel = try XCTUnwrap(delegate.informerPopover.contentViewController?.view.window)
+        let initial = panel.frame.origin
+        for x in [bounds.maxX - panel.frame.width + 84, bounds.minX - 84, initial.x] {
+            panel.setFrameOrigin(NSPoint(x: x, y: initial.y))
+            try await Task.sleep(for: .milliseconds(100))
+            XCTAssertGreaterThanOrEqual(panel.frame.minX, bounds.minX)
+            XCTAssertLessThanOrEqual(panel.frame.maxX, bounds.maxX)
+        }
         for language in [AppLanguage.russian, .english, .simplifiedChinese] {
             prefs.language = language
             try await Task.sleep(for: .milliseconds(100))
@@ -92,7 +101,12 @@ final class DashboardEdgeTests: XCTestCase {
         button.performClick(nil)
         for _ in 0..<40 {
             try await Task.sleep(for: .milliseconds(50))
-            if delegate.informerPopover.contentViewController?.view.window?.isVisible == true { return }
+            if let window = delegate.informerPopover.contentViewController?.view.window, window.isVisible {
+                let bounds = try XCTUnwrap(button.window?.screen?.visibleFrame)
+                XCTAssertGreaterThanOrEqual(window.frame.minX, bounds.minX)
+                XCTAssertLessThanOrEqual(window.frame.maxX, bounds.maxX)
+                return
+            }
         }
         XCTFail("Panel not visible: \(button.bounds), \(String(describing: button.window?.frame)), \(delegate.informerPopover.contentSize)")
     }

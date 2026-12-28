@@ -50,7 +50,7 @@ enum InformerTab: String, CaseIterable, Identifiable {
 
 struct InformerPanelContext {
     let readings: InformerValues
-    let height: CGFloat
+    let size: CGSize
     let close: () -> Void
     let openWindow: (DashboardTab) -> Void
     let refresh: () -> Void
@@ -151,7 +151,7 @@ struct InformerPanel<Content: View>: View {
                     .keyboardShortcut("q").help(L10n.t("Quit WikiVibe")).accessibilityLabel(L10n.t("Quit WikiVibe"))
             }.font(.callout).buttonStyle(.plain).padding(.horizontal, 12).padding(.vertical, 8)
         }
-        .frame(width: 504, height: context.height)
+        .frame(width: context.size.width, height: context.size.height)
         .onExitCommand { if searching { searching = false } else { context.close() } }
     }
 }
