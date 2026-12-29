@@ -56,7 +56,6 @@ struct UsageDashboard<Panel: View>: View {
     @ObservedObject var auth: WikiVibeAuthCoordinator
     @ObservedObject var keys: WikiVibeKeysController
     let cards: [AccountWindowLayout.Card]
-    let columns: Int
     let spacing: CGFloat
     let panel: (AccountWindowLayout.Card, UsagePanel) -> Panel
 
@@ -87,7 +86,7 @@ struct UsageDashboard<Panel: View>: View {
                     dateControls
                 }
             }
-            AccountCardLayout(columns: columns, spacing: spacing) {
+            VStack(alignment: .leading, spacing: spacing) {
                 ForEach(cards) { card in
                     panel(card, UsagePanel(card: card, auth: auth, keys: keys, report: report,
                                            period: query.period, revision: revision))

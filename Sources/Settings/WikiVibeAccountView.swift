@@ -94,7 +94,7 @@ struct WikiVibeAccountView: View {
         switch selection {
         case .widget:
             WidgetPreview(preferences: preferences, readings: panel.readings)
-            widgetControls
+            widgetControls.padding(12).background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 14))
             Toggle(L10n.t("Open account tab at launch"), isOn: $preferences.informer.openAtLaunch)
                 .toggleStyle(.switch)
             HStack {
@@ -112,7 +112,7 @@ struct WikiVibeAccountView: View {
             InformerMenu(preferences: preferences, readings: panel.readings, performance: performance,
                          showBonus: auth.wallet?.visibleBonus != nil)
         case .speed:
-            performanceControls
+            performanceControls.padding(12).background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 14))
         case .statistics:
             if let account = auth.account {
                 let cards = layout.visibleCards.filter { $0.tab == .statistics }
@@ -122,10 +122,8 @@ struct WikiVibeAccountView: View {
                         panel.readings.selection = .appearance
                     }
                 } else {
-                    cardArea(count: cards.count) { columns in
-                        UsageDashboard(auth: auth, keys: keys, cards: cards, columns: columns, spacing: layout.density.spacing) { card, content in
-                            cardView(card) { content }
-                        }
+                    UsageDashboard(auth: auth, keys: keys, cards: cards, spacing: layout.density.spacing) { card, content in
+                        cardView(card) { content }
                     }
                     .id(account.id)
                     .task(id: account.id) {
@@ -149,10 +147,8 @@ struct WikiVibeAccountView: View {
                 let cards = layout.visibleCards.filter {
                     $0.tab == .account && $0 != .account && ($0 != .models || !keys.models.isEmpty)
                 }
-                cardArea(count: cards.count) { columns in
-                    AccountCardLayout(columns: columns, spacing: layout.density.spacing) {
-                        ForEach(cards) { card in cardView(card) { accountContent(card) } }
-                    }
+                VStack(alignment: .leading, spacing: layout.density.spacing) {
+                    ForEach(cards) { card in cardView(card) { accountContent(card) } }
                 }
                 .task(id: account.id) {
                     if cards.contains(.apiKeys), !keys.hasLoaded { await keys.load(auth: auth) }
@@ -239,16 +235,6 @@ struct WikiVibeAccountView: View {
                 Text(L10n.t("Could not open the system browser."))
                     .font(.callout).foregroundStyle(AccountControlPalette.ink(.failure, colorScheme))
             }
-            DisclosureGroup(L10n.t("About signing in")) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(L10n.t("Signing in happens in your browser. This app never sees your password."))
-                    Text(L10n.t("The website keeps its own sign-in. If it asks for a password, you have not signed in there in this browser yet."))
-                }
-                .font(.caption).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 6)
-            }
-            .font(.callout)
         }
     }
 
@@ -377,20 +363,30 @@ struct WikiVibeAccountView: View {
 
     private var appearanceControls: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
-                formRow(L10n.t("Theme")) {
-                    AetherSelectionMenu(L10n.t("Theme"), selection: $preferences.appTheme,
-                                        options: AppTheme.allCases,
-                                        identifier: "account.theme", title: \.title)
+            Text(InformerTab.appearance.title).font(.title3.bold())
+            HStack(spacing: 3) {
+                ForEach(AppTheme.allCases) { theme in
+                    let selected = preferences.appTheme == theme
+                    Button { preferences.appTheme = theme } label: {
+                        Text(theme.title).font(.callout.weight(.medium))
+                            .foregroundStyle(selected ? Color.black : Color.primary)
+                            .frame(maxWidth: .infinity, minHeight: 28)
+                            .background(selected ? Color(hex: 0xFFCF52) : .clear, in: RoundedRectangle(cornerRadius: 8))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
                 }
+            }
+            .padding(3).background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 11))
+            .accessibilityElement(children: .contain).accessibilityLabel(L10n.t("Theme"))
+            .accessibilityIdentifier("account.theme")
+            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
                 formRow(L10n.t("Language")) {
                     AetherSelectionMenu(L10n.t("Language"), selection: $preferences.language,
                                         options: [.system, .english, .russian, .simplifiedChinese],
                                         identifier: "account.language", title: \.title)
                 }
             }
-            Text(preferences.appTheme.explanation)
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -479,59 +475,46 @@ struct WikiVibeAccountView: View {
         }
     }
 
-    @ViewBuilder
-    private func cardArea<Content: View>(count: Int, @ViewBuilder content: (Int) -> Content) -> some View {
-        let width = panel.size.width - 28
-        if layout.arrangement == .horizontal, count > 1 {
-            let columns = min(count, 5)
-            ScrollView(.horizontal) {
-                content(columns).frame(width: CGFloat(columns) * (width + layout.density.spacing) - layout.density.spacing)
-            }
-        } else {
-            content(layout.columnCount(availableWidth: width, sectionCount: count))
-        }
-    }
-
     private var cardLayoutControls: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 12) {
-                formRow(L10n.t("Card layout")) {
-                    AetherSelectionMenu(L10n.t("Card layout"), selection: $preferences.accountWindowLayout.arrangement,
-                                        options: AccountWindowLayout.Arrangement.allCases,
-                                        identifier: "layout.arrangement", title: \.title)
-                }
-                formRow(L10n.t("Card spacing")) {
-                    AetherSelectionMenu(L10n.t("Card spacing"), selection: $preferences.accountWindowLayout.density,
-                                        options: AccountWindowLayout.Density.allCases,
-                                        identifier: "layout.density", title: \.title)
-                }
-            }
+            Toggle(L10n.t("Compact spacing"), isOn: Binding(
+                get: { layout.density == .compact },
+                set: { preferences.accountWindowLayout.density = $0 ? .compact : .comfortable }
+            )).toggleStyle(.switch).accessibilityIdentifier("layout.density")
             Divider()
             Text(L10n.t("Card order and visibility")).font(.subheadline.bold())
             let cards = layout.cards(on: tab).filter { $0 != .account }
-            ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
-                HStack(spacing: 8) {
-                    Toggle(card.title, isOn: Binding(
-                        get: { layout.isVisible(card) },
-                        set: { preferences.accountWindowLayout.setVisible($0, for: card) }
-                    ))
-                    .toggleStyle(AetherCheckboxStyle())
-                    .accessibilityIdentifier("layout.visible.\(card.rawValue)")
-                    Spacer(minLength: 8)
-                    Button {
-                        preferences.accountWindowLayout.move(card, by: -1)
-                    } label: { Image(systemName: "arrow.up") }
-                    .disabled(index == 0)
-                    .accessibilityLabel(L10n.t("Move \(card.title) up"))
-                    .accessibilityIdentifier("layout.move.\(card.rawValue).up")
-                    Button {
-                        preferences.accountWindowLayout.move(card, by: 1)
-                    } label: { Image(systemName: "arrow.down") }
-                    .disabled(index == cards.count - 1)
-                    .accessibilityLabel(L10n.t("Move \(card.title) down"))
-                    .accessibilityIdentifier("layout.move.\(card.rawValue).down")
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
+                    cardControl(card, index: index, count: cards.count)
                 }
             }
         }
+    }
+
+    private func cardControl(_ card: AccountWindowLayout.Card, index: Int, count: Int) -> some View {
+        HStack(spacing: 5) {
+            Toggle(card.title, isOn: Binding(
+                get: { layout.isVisible(card) },
+                set: { preferences.accountWindowLayout.setVisible($0, for: card) }
+            ))
+            .toggleStyle(AetherCheckboxStyle())
+            .accessibilityIdentifier("layout.visible.\(card.rawValue)")
+            Spacer(minLength: 8)
+            Button {
+                preferences.accountWindowLayout.move(card, by: -1)
+            } label: { Image(systemName: "arrow.up") }
+            .disabled(index == 0)
+            .accessibilityLabel(L10n.t("Move \(card.title) up"))
+            .accessibilityIdentifier("layout.move.\(card.rawValue).up")
+            Button {
+                preferences.accountWindowLayout.move(card, by: 1)
+            } label: { Image(systemName: "arrow.down") }
+            .disabled(index == count - 1)
+            .accessibilityLabel(L10n.t("Move \(card.title) down"))
+            .accessibilityIdentifier("layout.move.\(card.rawValue).down")
+        }
+        .buttonStyle(.plain).padding(10).frame(maxWidth: .infinity, minHeight: 46)
+        .background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 12))
     }
 }

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <title>WikiVibe ID</title>
+  <rect width="100" height="100" rx="26" fill="#000"/>
+  <path fill="#fff" fill-rule="evenodd" d="M18 26h12v48H18zM39 26h18c16 0 25 9 25 24S73 74 57 74H39zm12 10v28h6c8 0 13-5 13-14s-5-14-13-14z"/>
+</svg>

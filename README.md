@@ -29,7 +29,7 @@
 
 ### Строка меню macOS
 
-Нажмите WikiVibe у часов. «Статистика» из виджета и «Открыть аккаунт» ведут на вкладки этой же панели. Поиск — ⌘K. На вкладке «Информер» выбирайте показатели в нужном порядке. Повторный щелчок убирает показатель, «Только значок» убирает все. Правой кнопкой можно изменить порядок. Здесь же можно отключить подписи, сократить числа, выбрать размер шрифта (10–16 пт) и модель TPS. «Виджет» → «Только информер» скрывает виджет и отключает автопоказ вкладки «Аккаунт».
+Нажмите WikiVibe у часов. «Статистика» из виджета и «Аккаунт» ведут на вкладки этой же панели. Поиск — ⌘K. На вкладке «Информер» выбирайте показатели в нужном порядке. Повторный щелчок убирает показатель, «Только значок» убирает все. Правой кнопкой можно изменить порядок. Здесь же можно отключить подписи, сократить числа, выбрать размер шрифта (10–16 пт) и модель TPS. «Виджет» → «Только информер» скрывает виджет и отключает автопоказ вкладки «Аккаунт».
 
 В строке «Награды за чекины» видна сумма за всё время. Календарь рядом с суммой означает, что сегодня можно получить награду. Нажмите «Ежедневный чекин», чтобы открыть страницу в браузере. Нулевой бонусный баланс скрыт.
 
@@ -39,7 +39,7 @@
 
 - Виджет у края экрана и панель у часов.
 - Настройка края экрана, размера и видимости с сохранением после перезапуска.
-- Тема оформления: чёрная, серая или белая. Выбирается в «Внешний вид» и применяется к виджету, всплывающим карточкам и панели; выбор сохраняется после перезапуска.
+- Во вкладке «Внешний вид» выберите тему панели «Как в системе», «Светлая» или «Тёмная». Настройка сохраняется после перезапуска.
 - Русский, английский и упрощённый китайский интерфейс с выбором языка в приложении.
 - Вход в аккаунт WikiVibe: браузер открывает `https://auth.wikivibe.dev/`, возврат приходит на loopback-адрес приложения, код обменивается на токены и сессия сохраняется в Keychain.
 - Восстановление сессии после перезапуска, обновление токена и выход.
@@ -58,9 +58,9 @@
 
 «Статистика» открывает отчёт за сегодня, 7 или 30 дней либо выбранные даты. Даты выбираются по календарю Mac, границы расчёта определяет сервер. Здесь доступны расходы по дням, моделям и ключам, запросы, токены и средняя стоимость запроса. Прогноз всегда использует обычный баланс и семь предыдущих полных дней, независимо от периода отчёта. Если расходов за эти дни нет, прогноз не рассчитывается.
 
-Скрывайте карточки значком глаза. Во вкладке «Внешний вид» можно вернуть карточки и изменить порядок. В горизонтальном режиме прокручивайте карточки вбок.
+Скрывайте карточки значком глаза. Во вкладке «Внешний вид» можно вернуть карточки, изменить порядок и включить компактные отступы.
 
-Кнопка сброса возвращает исходную компоновку, плотность, порядок и видимость карточек. Она не меняет вход в аккаунт, язык, край/размер/видимость виджета. Скрытие баланса не меняет его данные и периодичность обновления.
+Кнопка сброса возвращает исходную плотность, порядок и видимость карточек. Она не меняет вход в аккаунт, язык, край/размер/видимость виджета. Скрытие баланса не меняет его данные и периодичность обновления.
 
 ### API-ключи и настройка агентов
 
@@ -74,7 +74,7 @@
 
 Карточка загружает все страницы `GET /api/v1/keys` через сессию приложения. Ключи скрыты и остаются в памяти до явной записи в настройки агента. `UserDefaults` хранит выбранный ID ключа, адрес API, агентов и бюджеты контекста отдельно для аккаунта, ключа и шлюза; секреты там не сохраняются.
 
-Выберите ключ, адрес API и агентов, нажмите «Загрузить модели». Для каждой модели выберите локальный бюджет контекста (128K–2M) либо введите своё положительное число токенов, в том числе больше 2M. Затем «Предпросмотр изменений конфигурации…» показывает значения и файлы перед подтверждением. Проверка не запускает генерацию или платные запросы.
+Выберите ключ, адрес API и агентов. Нажмите «Выбрать модели», отметьте модели и проверьте изменения. Для каждой модели можно задать бюджет контекста (128K–2M) или ввести своё положительное число токенов, в том числе больше 2M. Перед установкой проверьте список файлов и подтвердите запись. Проверка не запускает генерацию или платные запросы.
 
 **Контекст:** Codex получает `context_window` каталога, OpenCode — `limit.context`, oh-my-pi — `contextWindow`. Claude Code не получает произвольных лимитов: его `autoCompactWindow` — граница сжатия, а не вместимость сервера. Глобальный Codex `model_context_window`, OMP overrides и настройки проекта могут иметь приоритет. «Без переопределения» возвращает исходное значение в неизменённых управляемых файлах; поздние ручные правки контекста сохраняются. Это не безусловный сброс всех настроек клиента.
 
@@ -218,7 +218,7 @@ Sign in through your system browser. macOS stores the session in Keychain. On Li
 
 ### macOS menu bar
 
-Click WikiVibe near the clock to access seven tabs for settings, statistics and agents. Search with ⌘K. Under Informer, select readings in display order. Click again to remove one, or choose Icon only to clear all. Toggle labels, compact counts, set the font size (10–16 pt) and choose a TPS model here. Right-click to reorder readings. Widget → Menu bar only hides the widget and disables the Account tab at launch. Statistics and Open account switch tabs in the same panel.
+Click WikiVibe near the clock to access eight tiles for settings, statistics and agents. Search with ⌘K. Under Informer, select readings in display order. Click again to remove one, or choose Icon only to clear all. Toggle labels, compact counts, set the font size (10–16 pt) and choose a TPS model here. Right-click to reorder readings. Widget → Menu bar only hides the widget and disables the Account tab at launch. Statistics and Account switch tabs in the same panel.
 
 Check-in rewards shows lifetime earnings. A calendar beside the total means today's reward is available. Click Daily check-in to open the page in your browser. A zero bonus balance is hidden.
 
@@ -228,7 +228,7 @@ Statistics refreshes every 60 seconds while visible. Switching tabs or hiding th
 
 - Screen-edge widget and menu bar panel.
 - Screen-edge, size and visibility controls, retained across restarts.
-- Theme: black, gray or white. Chosen in Appearance and applied to the widget, hover cards and the panel; the choice survives a restart.
+- Under Appearance, choose Follow system, Light or Dark. The panel remembers your choice after restart.
 - English, Russian and Simplified Chinese interface text, with an in-app language selector.
 - WikiVibe account sign-in: the browser opens `https://auth.wikivibe.dev/`, the return arrives at the app's loopback address, the code is exchanged for tokens and the session is stored in the keychain.
 - Session restore across restarts, token refresh and sign-out.
@@ -245,7 +245,7 @@ In selection menus, the outline marks keyboard focus and the checkmark marks the
 
 Choose one hover metric or hide it in Widget. The widget continues refreshing the selected summary when the panel is closed. Statistics opens spending by day, model and key, requests and tokens for today, 7 days, 30 days or custom dates. The estimate uses the regular balance and seven previous full days regardless of the period.
 
-Hide cards with the eye icon. Restore or reorder them under Appearance. Scroll sideways in horizontal mode.
+Hide cards with the eye icon. Restore or reorder them under Appearance. Turn on Compact spacing for smaller gaps.
 
 The reset button restores the original layout, spacing, card order and visibility. It does not change sign-in, language, widget edge/size/visibility. Hiding Balance does not change its data or polling schedule.
 
@@ -261,7 +261,7 @@ Only “Confirm and write files” starts a write. The key is stored **in plain 
 
 The card reads all pages of `GET /api/v1/keys` through the app session. Keys remain hidden and in memory until an explicit agent configuration write. `UserDefaults` stores the selected key ID, gateway, agents and per-model context budgets scoped by account/key/gateway, never secrets.
 
-Choose a key, gateway and agents, then click “Load models”. Select each model's local context budget (128K–2M) or enter a custom positive token count, including above 2M. “Preview configuration changes…” shows the values and files before confirmation. No inference or paid request is made for verification.
+Choose a key, gateway and agents. Click “Choose models”, select models and review changes. Set a local context budget (128K–2M) or enter a custom positive token count, including above 2M. Review the files before confirming installation. The review makes no inference or paid requests.
 
 **Context:** Codex uses catalog `context_window`, OpenCode `limit.context`, and oh-my-pi `contextWindow`. Claude Code receives no arbitrary context limit: its `autoCompactWindow` is a compaction threshold, not server capacity. Global Codex `model_context_window`, OMP overrides and project settings may take precedence. “No override” restores the baseline in unchanged managed files; later manual context edits survive. It is not an unconditional client-wide reset.
 
@@ -406,7 +406,7 @@ WikiVibe Desktop 支持 macOS 和 Linux。你可以在桌面小组件中查看�
 
 “累计签到奖励”显示历次签到所得的总额。金额旁的日历图标表示今天可领取奖励。点击“每日签到”在浏览器中打开领取页面。奖励余额为零时隐藏该余额。
 
-点击时钟旁的 WikiVibe 图标，在七个标签页中更改设置、查看统计和管理助手。按 ⌘K 搜索。在“菜单栏”中按显示顺序选择指标。再次点击取消选择，或选择“仅图标”清空所有指标。可隐藏标签、缩写数量、设置字号（10–16 磅）和选择 TPS 模型。右键可调整顺序。“小组件”→“仅菜单栏”会隐藏小组件并关闭启动时自动显示账户标签页的功能。统计和账户都在同一面板中打开。
+点击时钟旁的 WikiVibe 图标，在八个磁贴中更改设置、查看统计和管理助手。按 ⌘K 搜索。在“菜单栏”中按显示顺序选择指标。再次点击取消选择，或选择“仅图标”清空所有指标。可隐藏标签、缩写数量、设置字号（10–16 磅）和选择 TPS 模型。右键可调整顺序。“小组件”→“仅菜单栏”会隐藏小组件并关闭启动时自动显示账户标签页的功能。统计和账户都在同一面板中打开。
 
 “统计”标签页可见时每 60 秒自动刷新。切换标签页或隐藏面板会暂停报告刷新。
 
@@ -414,7 +414,7 @@ WikiVibe Desktop 支持 macOS 和 Linux。你可以在桌面小组件中查看�
 
 - 屏幕边缘小组件和菜单栏面板。
 - 调整位置、大小和显示方式，重启后保留设置。
-- 外观主题：黑色、灰色或白色。在“外观”中选择，应用于小组件、悬浮卡片和面板，重启后保留。
+- 在“外观”中选择“跟随系统”、“浅色”或“深色”。重启后保留设置。
 - 在应用内选择 English、Русский 或简体中文。
 - WikiVibe 账号登录：浏览器打开 `https://auth.wikivibe.dev/`，回调回到应用的 loopback 地址，授权码换成令牌，会话写入钥匙串。
 - 重启后恢复会话、刷新令牌、退出登录。
@@ -431,7 +431,7 @@ WikiVibe Desktop 支持 macOS 和 Linux。你可以在桌面小组件中查看�
 
 在“小组件”里选择一个悬停指标或将其隐藏。关闭面板后，小组件仍会刷新所选摘要。打开“统计”即可查看今日、7 天、30 天或自定义日期内按日、模型和密钥统计的费用、请求和令牌数。预计可用天数始终按普通余额和过去七个完整日的平均支出估算。
 
-点击眼睛图标即可隐藏卡片，在“外观”中恢复或调整顺序。横向模式支持左右滚动。
+点击眼睛图标即可隐藏卡片，在“外观”中恢复或调整顺序，也可启用紧凑间距。
 
 重置按钮恢复初始布局、间距、卡片顺序和显示状态，不改变登录、语言、小组件的位置/大小/显示方式。隐藏余额卡片不会更改余额数据或刷新频率。
 
@@ -447,7 +447,7 @@ WikiVibe Desktop 支持 macOS 和 Linux。你可以在桌面小组件中查看�
 
 卡片通过应用会话读取 `GET /api/v1/keys` 的所有分页。密钥保持隐藏，直到明确确认写入代理配置。`UserDefaults` 保存所选密钥 ID、网关、代理和按账号/密钥/网关隔离的各模型上下文预算，不保存密钥。
 
-选择密钥、网关和代理后，点击“加载模型”。为各模型选择本地上下文预算（128K–2M），或输入自定义正整数 token 数，支持超过 2M。“预览配置更改…”在确认前显示数值和文件。检查不会执行推理或付费请求。
+选择密钥、网关和代理。点击“选择模型”，选择模型并检查更改。为各模型选择本地上下文预算（128K–2M），或输入自定义正整数 token 数，支持超过 2M。确认安装前请检查文件列表。检查不会执行推理或付费请求。
 
 **上下文：**Codex 使用目录中的 `context_window`，OpenCode 使用 `limit.context`，oh-my-pi 使用 `contextWindow`。不为 Claude Code 写入任意上下文限制：`autoCompactWindow` 是压缩阈值，并非服务器容量。Codex 全局 `model_context_window`、OMP 覆盖和项目设置可能优先。“不覆盖”为未修改的托管文件恢复原始值，保留后续手动上下文更改，并非无条件重置所有客户端设置。
 

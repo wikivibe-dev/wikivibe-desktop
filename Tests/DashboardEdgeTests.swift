@@ -63,15 +63,23 @@ final class DashboardEdgeTests: XCTestCase {
             prefs.language = language
             try await Task.sleep(for: .milliseconds(100))
             XCTAssertEqual(Preferences(defaults: defaults).language, language)
-            for (index, tab) in InformerTab.toolbar.enumerated() {
-                try await click(delegate.informerPopover, x: 41 + CGFloat(index) * 70, y: 120)
+            for (index, tab) in InformerTab.allCases.enumerated() {
+                try await click(delegate.informerPopover, x: 70 + CGFloat(index % 4) * 121,
+                                y: 120 + CGFloat(index / 4) * 48)
                 XCTAssertEqual(delegate.menuReadings.selection, tab)
-                if tab == .widget {
+                if tab == .appearance {
+                    for (column, theme) in AppTheme.allCases.enumerated() {
+                        try await click(delegate.informerPopover, x: 92 + CGFloat(column) * 158, y: 262)
+                        XCTAssertEqual(Preferences(defaults: defaults).appTheme, theme)
+                        XCTAssertEqual(delegate.informerPopover.appearance?.name, theme.windowAppearance?.name)
+                    }
+                }
+                if tab == .widget || tab == .appearance {
                     let view = try XCTUnwrap(delegate.informerPopover.contentViewController?.view)
                     let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
                     view.cacheDisplay(in: view.bounds, to: bitmap)
                     let snapshot = XCTAttachment(image: NSImage(cgImage: try XCTUnwrap(bitmap.cgImage), size: view.bounds.size))
-                    snapshot.name = "Widget-" + language.rawValue
+                    snapshot.name = tab.rawValue + "-" + language.rawValue
                     snapshot.lifetime = .keepAlways
                     add(snapshot)
                 }
@@ -79,14 +87,14 @@ final class DashboardEdgeTests: XCTestCase {
                 XCTAssertEqual(NSApp.activationPolicy(), .accessory)
             }
         }
-        try await click(delegate.informerPopover, x: 111, y: 120)
+        try await click(delegate.informerPopover, x: 191, y: 120)
         for index in [5, 1, 0] {
-            try await click(delegate.informerPopover, x: 60, y: 184 + CGFloat(index) * 23)
+            try await click(delegate.informerPopover, x: 60, y: 224 + CGFloat(index) * 23)
         }
         XCTAssertEqual(prefs.informer.metrics, [.tokens, .rewards, .balance])
         delegate.informerPopover.close()
         try await openPanel(button, delegate)
-        try await click(delegate.informerPopover, x: 60, y: 207)
+        try await click(delegate.informerPopover, x: 60, y: 247)
         XCTAssertEqual(prefs.informer.metrics, [.tokens, .balance])
         XCTAssertTrue(delegate.informerPopover.isShown)
     }

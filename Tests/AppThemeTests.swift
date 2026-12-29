@@ -24,7 +24,6 @@ final class AppThemeTests: XCTestCase {
     }
 
     func testThreeThemesHaveDistinctTitlesAndFills() {
-        XCTAssertEqual(AppTheme.allCases, [.black, .gray, .white])
         let titles = AppTheme.allCases.map(\.title)
         XCTAssertEqual(Set(titles).count, 3, titles.joined(separator: ", "))
 
@@ -75,6 +74,13 @@ final class AppThemeTests: XCTestCase {
         defer { Palette.currentTheme = original }
 
         XCTAssertEqual(Preferences(defaults: defaults).appTheme, .black)
+        for (key, title) in [("black", L10n.t("Follow system")),
+                             ("white", L10n.t("Light")),
+                             ("gray", L10n.t("Dark"))] {
+            defaults.set(key, forKey: "appTheme")
+            XCTAssertEqual(Preferences(defaults: defaults).appTheme.title, title, key)
+        }
+
         Preferences(defaults: defaults).appTheme = .white
         XCTAssertEqual(Preferences(defaults: defaults).appTheme, .white)
 
