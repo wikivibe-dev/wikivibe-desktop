@@ -57,6 +57,7 @@ struct InformerPanel<Content: View>: View {
     @State private var searching = false
     @State private var query = ""
     @FocusState private var focused: Bool
+    @Environment(\.colorScheme) private var scheme
 
     private func select(_ tab: InformerTab) {
         readings.selection = tab
@@ -68,7 +69,7 @@ struct InformerPanel<Content: View>: View {
         VStack(spacing: 0) {
             HStack {
                 WikiVibeLogo(size: 22)
-                Text("WikiVibe").font(.headline)
+                Text("WikiVibe").font(.system(size: 16, weight: .heavy, design: .rounded))
                 Spacer()
                 Button {
                     searching.toggle()
@@ -84,14 +85,14 @@ struct InformerPanel<Content: View>: View {
                 Button(auth.wallet?.regularText ?? "—") { select(.account) }
                     .font(.title3.bold()).monospacedDigit().buttonStyle(.plain)
                 Button(L10n.t("Top up"), action: context.topUp).buttonStyle(.borderedProminent)
-                    .tint(Color(hex: 0xFFCF52)).foregroundStyle(.black)
+                    .tint(AccountControlPalette.accent).foregroundStyle(.black)
                 Spacer(minLength: 4)
                 Link(destination: CheckIn.page) {
                     HStack(spacing: 5) {
                         Image(nsImage: CheckInIcon.calendar)
                         Text(L10n.t("Check-in") + " · " + auth.checkIn.statusText)
                     }
-                }.help(L10n.t("Daily check-in"))
+                }.accountLink(scheme).help(L10n.t("Daily check-in"))
             }
             .lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 14).padding(.vertical, 10)
             Divider()
@@ -106,7 +107,7 @@ struct InformerPanel<Content: View>: View {
                         }
                         .foregroundStyle(selected ? Color.black : Color.primary)
                         .padding(.horizontal, 5).frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
-                        .background(selected ? Color(hex: 0xFFCF52) : Color.primary.opacity(0.065),
+                        .background(selected ? AccountControlPalette.accent : Color.primary.opacity(0.065),
                                     in: RoundedRectangle(cornerRadius: 12))
                         .contentShape(Rectangle())
                     }
@@ -128,6 +129,8 @@ struct InformerPanel<Content: View>: View {
                         }
                     } else {
                         content(readings.selection)
+                            .buttonStyle(SettingsButtonStyle(dashboard: true))
+                            .toggleStyle(WikiVibeSwitch())
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(14)
@@ -145,9 +148,13 @@ struct InformerPanel<Content: View>: View {
                 Button(L10n.t("Updates")) { select(.updates) }
                 Button { NSApp.terminate(nil) } label: { Image(systemName: "power") }
                     .keyboardShortcut("q").help(L10n.t("Quit WikiVibe")).accessibilityLabel(L10n.t("Quit WikiVibe"))
-            }.font(.callout).buttonStyle(.plain).padding(.horizontal, 12).padding(.vertical, 8)
+            }.font(.callout.weight(.medium)).buttonStyle(.plain).padding(.horizontal, 12).padding(.vertical, 8)
+                .background(AccountControlPalette.surface(scheme))
         }
         .frame(width: context.size.width, height: context.size.height)
+        .background(AccountControlPalette.panel(scheme))
+        .tint(AccountControlPalette.link(scheme))
+        .fontDesign(.rounded)
         .onReceive(readings.$selection.dropFirst()) { _ in searching = false }
         .onExitCommand { if searching { searching = false } else { context.close() } }
     }
@@ -176,7 +183,8 @@ struct WidgetPreview: View {
                 Text(preferences.informer.metrics.compactMap { readings.values[$0] }.joined(separator: " · "))
                     .lineLimit(1).monospacedDigit()
             }.font(.caption).padding(5).background(.regularMaterial)
-            LinearGradient(colors: [.indigo, .orange.opacity(0.6), .blue], startPoint: .topLeading, endPoint: .bottomTrailing)
+            LinearGradient(colors: [AccountControlPalette.accent, AccountControlPalette.accentHover], startPoint: .topLeading, endPoint: .bottomTrailing)
+                .overlay { Image("MenuBarIcon").resizable().renderingMode(.template).scaledToFit().foregroundStyle(.black.opacity(0.12)).padding(12) }
                 .overlay(alignment: alignment) {
                     if preferences.notchVisibility != .hidden {
                         let folded = preferences.notchVisibility == .onHover && !hovering

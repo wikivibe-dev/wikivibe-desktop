@@ -63,6 +63,7 @@ final class DashboardEdgeTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(panel.frame.minX, bounds.minX)
             XCTAssertLessThanOrEqual(panel.frame.maxX, bounds.maxX)
         }
+        prefs.appTheme = .gray
         for language in [AppLanguage.russian, .english, .simplifiedChinese] {
             prefs.language = language
             try await Task.sleep(for: .milliseconds(100))
@@ -78,15 +79,6 @@ final class DashboardEdgeTests: XCTestCase {
                         XCTAssertEqual(delegate.informerPopover.appearance?.name, theme.windowAppearance?.name)
                     }
                 }
-                if tab == .widget || tab == .appearance {
-                    let view = try XCTUnwrap(delegate.informerPopover.contentViewController?.view)
-                    let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-                    view.cacheDisplay(in: view.bounds, to: bitmap)
-                    let snapshot = XCTAttachment(image: NSImage(cgImage: try XCTUnwrap(bitmap.cgImage), size: view.bounds.size))
-                    snapshot.name = tab.rawValue + "-" + language.rawValue
-                    snapshot.lifetime = .keepAlways
-                    add(snapshot)
-                }
                 XCTAssertTrue(delegate.informerPopover.isShown)
                 XCTAssertEqual(NSApp.activationPolicy(), .accessory)
             }
@@ -101,6 +93,24 @@ final class DashboardEdgeTests: XCTestCase {
         try await click(delegate.informerPopover, x: 60, y: 247)
         XCTAssertEqual(prefs.informer.metrics, [.tokens, .balance])
         XCTAssertTrue(delegate.informerPopover.isShown)
+
+        for language in [AppLanguage.russian, .english, .simplifiedChinese] {
+            prefs.language = language
+            for tab in InformerTab.allCases where language == .russian || tab == .widget || tab == .appearance {
+                delegate.menuReadings.selection = tab
+                for appearance in [AppTheme.white, .gray] {
+                    prefs.appTheme = appearance
+                    try await Task.sleep(for: .milliseconds(100))
+                    let view = try XCTUnwrap(delegate.informerPopover.contentViewController?.view)
+                    let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+                    view.cacheDisplay(in: view.bounds, to: bitmap)
+                    let snapshot = XCTAttachment(image: NSImage(cgImage: try XCTUnwrap(bitmap.cgImage), size: view.bounds.size))
+                    snapshot.name = tab.rawValue + "-" + language.rawValue + "-" + appearance.rawValue
+                    snapshot.lifetime = .keepAlways
+                    add(snapshot)
+                }
+            }
+        }
     }
 
     @MainActor

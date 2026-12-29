@@ -1,62 +1,6 @@
 import AppKit
 import SwiftUI
 
-private enum AccountDashboardStyle {
-    static let cardRadius: CGFloat = 14
-    static let darkPage = Color(red: 0.018, green: 0.025, blue: 0.040)
-    static let darkCard = Color(red: 0.035, green: 0.052, blue: 0.078)
-    /// The neutral theme's own surfaces, a step apart so a card reads as one.
-    static let grayPage = Color(hex: 0x2C2C2E)
-    static let grayCard = Color(hex: 0x3A3A3C)
-    static let whitePage = Color(hex: 0xF2F2F7)
-    static let whiteCard = Color(hex: 0xFFFFFF)
-    static let cardFill = Color.white.opacity(0.055)
-    static let pageGlow = Color(red: 0.02, green: 0.32, blue: 0.95).opacity(0.16)
-
-    /// The default theme follows the Mac. Use the actual appearance here so a
-    /// light account window never draws a white outline on a white card.
-    static func cardEdge(for scheme: ColorScheme) -> Color {
-        (scheme == .light ? Color.black : Color.white).opacity(0.10)
-    }
-
-    static func cardHighlight(for scheme: ColorScheme) -> Color {
-        scheme == .light ? Color.black.opacity(0.04) : Color.white.opacity(0.06)
-    }
-
-    /// The blue page glow belongs to the dark dashboard; on the neutral and
-    /// light themes it would tint a surface that is meant to be plain.
-    static var pageGlowVisible: Color {
-        Palette.currentTheme == .black ? pageGlow : .clear
-    }
-
-    static func pageBackground(for scheme: ColorScheme) -> Color {
-        switch Palette.currentTheme {
-        case .black: return scheme == .dark ? darkPage : Color(nsColor: .windowBackgroundColor)
-        case .gray: return grayPage
-        case .white: return whitePage
-        }
-    }
-
-    static func cardFill(for scheme: ColorScheme) -> Color {
-        switch Palette.currentTheme {
-        case .black: return scheme == .dark ? darkCard : cardFill
-        case .gray: return grayCard
-        case .white: return whiteCard
-        }
-    }
-
-    static func accent(for section: AccountWindowLayout.Card) -> Color {
-        switch section {
-        case .account, .forecast: return .green
-        case .balance, .summary: return .blue
-        case .apiKeys, .keyCosts: return .purple
-        case .models, .trend: return .cyan
-        case .speed, .modelCosts: return .orange
-        case .updates, .tokenCounts: return .indigo
-        }
-    }
-}
-
 struct WikiVibeAccountView: View {
     @ObservedObject var auth: WikiVibeAuthCoordinator
     @ObservedObject var preferences: Preferences
@@ -96,7 +40,7 @@ struct WikiVibeAccountView: View {
             WidgetPreview(preferences: preferences, readings: panel.readings)
             widgetControls.padding(12).background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 14))
             Toggle(L10n.t("Open account tab at launch"), isOn: $preferences.informer.openAtLaunch)
-                .toggleStyle(.switch)
+                .toggleStyle(WikiVibeSwitch())
             HStack {
                 Button(preferences.notchVisibility == .hidden ? L10n.t("Show widget") : L10n.t("Hide widget")) {
                     preferences.setWidgetShown(preferences.notchVisibility == .hidden)
@@ -156,9 +100,8 @@ struct WikiVibeAccountView: View {
             }
         case .appearance:
             appearanceControls
-            Picker(L10n.t("Customize cards"), selection: $preferences.dashboardTab) {
-                ForEach(DashboardTab.allCases, id: \.self) { tab in Text(tab.title).tag(tab) }
-            }.pickerStyle(.segmented)
+            WikiVibeSegments(selection: $preferences.dashboardTab, options: DashboardTab.allCases, title: \.title)
+                .accessibilityLabel(L10n.t("Customize cards"))
             cardLayoutControls
             Button(L10n.t("Reset window layout")) { preferences.accountWindowLayout = AccountWindowLayout() }
         case .updates:
@@ -180,11 +123,15 @@ struct WikiVibeAccountView: View {
 
     private func cardView<Content: View>(_ section: AccountWindowLayout.Card,
                                         @ViewBuilder content: () -> Content) -> some View {
-        let accent = AccountDashboardStyle.accent(for: section)
+        let accent = AccountControlPalette.accent
         return VStack(alignment: .leading, spacing: layout.density.spacing) {
             HStack(alignment: .firstTextBaseline) {
-                Label(section.title, systemImage: section.symbol)
-                    .font(.headline).symbolRenderingMode(.hierarchical).tint(accent)
+                HStack(spacing: 7) {
+                    Image(systemName: section.symbol).font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(.white).frame(width: 24, height: 24)
+                        .background(.black, in: RoundedRectangle(cornerRadius: 7)).accessibilityHidden(true)
+                    Text(section.title).font(.headline)
+                }
                 Spacer(minLength: 4)
                 Button {
                     preferences.accountWindowLayout.setVisible(false, for: section)
@@ -201,13 +148,8 @@ struct WikiVibeAccountView: View {
         .padding(layout.density.padding)
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .background {
-            RoundedRectangle(cornerRadius: AccountDashboardStyle.cardRadius, style: .continuous)
-                .fill(AccountDashboardStyle.cardFill(for: colorScheme))
-                .overlay {
-                    RoundedRectangle(cornerRadius: AccountDashboardStyle.cardRadius, style: .continuous)
-                        .fill(LinearGradient(colors: [AccountDashboardStyle.cardHighlight(for: colorScheme), .clear],
-                                             startPoint: .topLeading, endPoint: .bottomTrailing))
-                }
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(AccountControlPalette.surface(colorScheme))
         }
         .overlay(alignment: .topLeading) {
             Capsule(style: .continuous)
@@ -216,8 +158,8 @@ struct WikiVibeAccountView: View {
                 .padding(.leading, layout.density.padding)
         }
         .overlay {
-            RoundedRectangle(cornerRadius: AccountDashboardStyle.cardRadius, style: .continuous)
-                .strokeBorder(AccountDashboardStyle.cardEdge(for: colorScheme), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("account.card." + section.rawValue)
@@ -364,21 +306,8 @@ struct WikiVibeAccountView: View {
     private var appearanceControls: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(InformerTab.appearance.title).font(.title3.bold())
-            HStack(spacing: 3) {
-                ForEach(AppTheme.allCases) { theme in
-                    let selected = preferences.appTheme == theme
-                    Button { preferences.appTheme = theme } label: {
-                        Text(theme.title).font(.callout.weight(.medium))
-                            .foregroundStyle(selected ? Color.black : Color.primary)
-                            .frame(maxWidth: .infinity, minHeight: 28)
-                            .background(selected ? Color(hex: 0xFFCF52) : .clear, in: RoundedRectangle(cornerRadius: 8))
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
-                }
-            }
-            .padding(3).background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 11))
-            .accessibilityElement(children: .contain).accessibilityLabel(L10n.t("Theme"))
+            WikiVibeSegments(selection: $preferences.appTheme, options: AppTheme.allCases, title: \.title)
+                .accessibilityLabel(L10n.t("Theme"))
             .accessibilityIdentifier("account.theme")
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
                 formRow(L10n.t("Language")) {
@@ -480,11 +409,11 @@ struct WikiVibeAccountView: View {
             Toggle(L10n.t("Compact spacing"), isOn: Binding(
                 get: { layout.density == .compact },
                 set: { preferences.accountWindowLayout.density = $0 ? .compact : .comfortable }
-            )).toggleStyle(.switch).accessibilityIdentifier("layout.density")
+            )).toggleStyle(WikiVibeSwitch()).accessibilityIdentifier("layout.density")
             Divider()
             Text(L10n.t("Card order and visibility")).font(.subheadline.bold())
             let cards = layout.cards(on: tab).filter { $0 != .account }
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+            LazyVStack(spacing: 6) {
                 ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
                     cardControl(card, index: index, count: cards.count)
                 }
@@ -514,7 +443,6 @@ struct WikiVibeAccountView: View {
             .accessibilityLabel(L10n.t("Move \(card.title) down"))
             .accessibilityIdentifier("layout.move.\(card.rawValue).down")
         }
-        .buttonStyle(.plain).padding(10).frame(maxWidth: .infinity, minHeight: 46)
-        .background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 12))
+        .buttonStyle(.plain).padding(.trailing, 8).frame(maxWidth: .infinity, minHeight: 36)
     }
 }

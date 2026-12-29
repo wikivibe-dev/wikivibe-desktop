@@ -126,12 +126,16 @@ struct InformerMenu: View {
                 let selected = preferences.informer.metrics.contains(metric)
                 Button { preferences.informer.toggle(metric) } label: {
                     HStack(alignment: .firstTextBaseline, spacing: 7) {
-                        Image(systemName: "checkmark").opacity(selected ? 1 : 0).frame(width: 14)
+                        Image(systemName: "checkmark").font(.system(size: 10, weight: .heavy))
+                            .foregroundStyle(AccountControlPalette.onAccent).frame(width: 15, height: 15)
+                            .background(AccountControlPalette.accent, in: RoundedRectangle(cornerRadius: 4))
+                            .opacity(selected ? 1 : 0)
                         Text(metric.title)
                         Spacer(minLength: 8)
                         Text(readings.values[metric] ?? "—").monospacedDigit().foregroundStyle(.secondary)
                     }
-                    .frame(height: 22).contentShape(Rectangle())
+                    .padding(.horizontal, 7).frame(height: 22).contentShape(Rectangle())
+                    .background(selected ? AccountControlPalette.accent.opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRadius: 7))
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selected ? .isSelected : [])

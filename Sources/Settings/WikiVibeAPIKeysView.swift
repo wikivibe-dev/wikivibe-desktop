@@ -90,12 +90,10 @@ struct WikiVibeAPIKeysView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(L10n.t("WikiVibe key")).font(.subheadline.weight(.semibold))
-                Picker(L10n.t("Account keys"), selection: Binding(get: { model.scope }, set: { scope in
+                WikiVibeSegments(selection: Binding(get: { model.scope }, set: { scope in
                     Task { await model.changeScope(scope, auth: auth) }
-                })) {
-                    Text(KeyScope.personal.title).tag(KeyScope.personal)
-                    Text(KeyScope.team.title).tag(KeyScope.team)
-                }.pickerStyle(.segmented).labelsHidden()
+                }), options: [KeyScope.personal, .team], title: \.title)
+                .accessibilityLabel(L10n.t("Account keys"))
                 Button { Task { await model.load(auth: auth) } } label: { Image(systemName: "arrow.clockwise") }
                     .help(L10n.t("Reload API keys"))
                     .buttonStyle(SettingsButtonStyle(compact: true, dashboard: true))
@@ -109,7 +107,7 @@ struct WikiVibeAPIKeysView: View {
                     .accountLink(colorScheme)
             } else {
                 AetherSelectionMenu(L10n.t("API key"), selection: $model.selectedKeyID,
-                                    options: [nil] + model.keys.map { Optional($0.id) }, accent: .purple,
+                                    options: [nil] + model.keys.map { Optional($0.id) },
                                     identifier: "keys.selection", title: { id in
                     guard let id, let key = model.keys.first(where: { $0.id == id }) else { return L10n.t("Choose an API key") }
                     return keyTitle(key)
@@ -192,7 +190,7 @@ struct WikiVibeAPIKeysView: View {
                 }
             }
             AetherSelectionMenu(L10n.t("API base URL"), selection: $model.gateway,
-                                options: WikiVibeGateway.allCases, accent: .purple,
+                                options: WikiVibeGateway.allCases,
                                 identifier: "keys.gateway", title: { $0.rawValue })
             if model.effectiveAgents.contains(.opencode) {
                 Toggle(L10n.t("Combine identical WikiVibe routes in OpenCode"), isOn: $model.mergeOpenCodeRoutes)

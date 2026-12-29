@@ -46,7 +46,7 @@ struct SettingsButtonStyle: ButtonStyle {
     enum Kind {
         /// A soft dark pill.
         case standard
-        /// The one action a pane leads with: blue in the dashboard, white in Settings.
+        /// The one action a pane leads with: gold in the dashboard, white in Settings.
         case prominent
     }
 
@@ -92,7 +92,7 @@ private struct SettingsButtonBody: View {
         if configuration.role == .destructive { return Self.destructiveRed }
         switch kind {
         case .standard:  return dashboard ? .primary : .white.opacity(isHovered ? 1 : 0.9)
-        case .prominent: return dashboard ? .white : .black
+        case .prominent: return dashboard ? AccountControlPalette.onAccent : .black
         }
     }
 

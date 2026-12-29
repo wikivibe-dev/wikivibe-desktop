@@ -181,7 +181,7 @@ struct UsagePanel: View {
                                 Text(row.model).lineLimit(1).truncationMode(.middle).help(row.model)
                             }
                             if first.actualCost > 0 {
-                                ProgressView(value: max(0, row.actualCost), total: first.actualCost).tint(.orange)
+                                ProgressView(value: max(0, row.actualCost), total: first.actualCost).tint(AccountControlPalette.accent)
                             }
                         }
                     }
@@ -231,7 +231,7 @@ struct DailyChart: View {
             }
             Chart(days, id: \.date) { day in
                 BarMark(x: .value(L10n.t("Date"), day.date), y: .value(L10n.t("Daily spending"), day.actualCost))
-                    .foregroundStyle(day.date == selection ? Color.blue : Color.cyan)
+                    .foregroundStyle(day.date == selection ? AccountControlPalette.accent : Color.primary.opacity(0.48))
                     .cornerRadius(3)
             }
             .chartXSelection(value: $selection)

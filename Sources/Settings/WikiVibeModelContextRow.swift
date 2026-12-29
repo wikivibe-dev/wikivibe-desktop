@@ -42,7 +42,7 @@ struct WikiVibeModelContextRow: View {
             AetherSelectionMenu(L10n.t("Context window"), selection: Binding(
                 get: { contextWindow ?? -1 },
                 set: { contextWindow = $0 > 0 ? $0 : nil }
-            ), options: options, accent: .cyan, identifier: "keys.context.\(item.id)", title: {
+            ), options: options, identifier: "keys.context.\(item.id)", title: {
                 WikiVibeKeysController.contextLabel($0 > 0 ? $0 : nil)
             })
             .frame(width: 136)
@@ -87,7 +87,7 @@ struct WikiVibeModelContextRow: View {
                     set: { if $0 > 0 && $0 <= 9_007_199_254_740_991 { contextWindow = $0 } }
                 ), format: .number.grouping(.never))
                 .textFieldStyle(.plain)
-                .aetherControlSurface(accent: .cyan)
+                .aetherControlSurface()
                 .accessibilityIdentifier("keys.context.custom.\(item.id)")
             }
         }

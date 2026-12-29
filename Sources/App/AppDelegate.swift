@@ -219,22 +219,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             informerPopover.contentViewController?.view.window?.makeKey()
             return
         }
-        // Accessory apps can show the popover even if activation is deferred.
         NSApp.activate(ignoringOtherApps: true)
-        if NSApp.isActive && presentWhenAttached() { return }
+        // Control Center can move an already visible status item during launch.
+        // Wait for the anchor to settle before attaching the transient popover.
         pendingPresentation = Task { [weak self] in
+            var previousFrame: NSRect?
             for _ in 0..<40 {
+                guard let self, !Task.isCancelled, let preferences = self.preferences else { return }
+                if let button = self.statusItem?.button, let window = button.window,
+                   window.isVisible, !button.visibleRect.isEmpty, let screen = window.screen {
+                    let frame = window.convertToScreen(button.convert(button.bounds, to: nil))
+                    if frame == previousFrame && screen.frame.contains(frame) {
+                        self.presentInformer(preferences, button: button, screen: screen)
+                        if self.informerPopover.isShown { return }
+                    }
+                    previousFrame = frame
+                } else {
+                    previousFrame = nil
+                }
                 do { try await Task.sleep(for: .milliseconds(50)) } catch { return }
-                guard let self, !Task.isCancelled, !self.presentWhenAttached() else { return }
             }
         }
-    }
-
-    private func presentWhenAttached() -> Bool {
-        guard let preferences, let button = statusItem?.button, let window = button.window,
-              window.isVisible, !button.visibleRect.isEmpty, let screen = window.screen else { return false }
-        presentInformer(preferences, button: button, screen: screen)
-        return informerPopover.isShown
     }
 
     private func presentInformer(_ preferences: Preferences, button: NSStatusBarButton, screen: NSScreen) {
