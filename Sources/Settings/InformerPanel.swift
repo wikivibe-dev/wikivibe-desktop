@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 enum InformerTab: String, CaseIterable, Identifiable {
@@ -52,7 +53,6 @@ struct InformerPanelContext {
     let readings: InformerValues
     let size: CGSize
     let close: () -> Void
-    let openWindow: (DashboardTab) -> Void
     let refresh: () -> Void
     let topUp: () -> Void
 }
@@ -139,7 +139,7 @@ struct InformerPanel<Content: View>: View {
             .id(searching ? "search" : readings.selection.id)
             Divider()
             HStack(spacing: 12) {
-                Button { context.openWindow(.account) } label: {
+                Button { select(.account) } label: {
                     Text(L10n.t("Open account")).frame(minWidth: 102, minHeight: 24, alignment: .leading)
                         .contentShape(Rectangle())
                 }
@@ -152,6 +152,7 @@ struct InformerPanel<Content: View>: View {
             }.font(.callout).buttonStyle(.plain).padding(.horizontal, 12).padding(.vertical, 8)
         }
         .frame(width: context.size.width, height: context.size.height)
+        .onReceive(readings.$selection.dropFirst()) { _ in searching = false }
         .onExitCommand { if searching { searching = false } else { context.close() } }
     }
 }

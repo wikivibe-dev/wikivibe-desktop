@@ -4,13 +4,13 @@ import SwiftUI
 
 /// Account and public gateway statistics only; no agent or credential discovery.
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopoverDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     let menuReadings = InformerValues()
     private var menuOpen = false
+    private var pendingPresentation: Task<Void, Never>?
     let informerPopover = NSPopover()
     private var fleet: NotchFleet?
     private var preferences: Preferences?
-    private(set) var accountWindow: NSWindow?
     private(set) var statusItem: NSStatusItem?
     private var cancellables = Set<AnyCancellable>()
     /// Owns the account session. Created on launch so the stored session is
@@ -51,15 +51,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
         auth.$wallet.compactMap { $0 }.sink { [weak self] _ in
             self?.auth.refreshCheckIn()
         }.store(in: &cancellables)
-        NSApp.setActivationPolicy(preferences.informer.openAtLaunch ? .regular : .accessory)
+        NSApp.setActivationPolicy(.accessory)
         let fleet = NotchFleet(scope: preferences.notchScope, edge: preferences.notchEdge)
         self.fleet = fleet
-        let showWindow: () -> Void = { [weak self] in self?.openSettings() }
-        fleet.onOpenSettings = showWindow
+        let showAccount: () -> Void = { [weak self] in self?.showInformer(.account) }
+        fleet.onOpenSettings = { [weak self] in self?.openSettings() }
         fleet.onUpdateChoice = { [weak self] choice in self?.updater.respond(choice) }
         fleet.onTopUp = { [weak self] in self?.openTopUp() }
-        fleet.onRefresh = showWindow
-        fleet.onRefreshProvider = { _ in showWindow() }
+        fleet.onRefresh = showAccount
+        fleet.onRefreshProvider = { _ in showAccount() }
         fleet.onReposition = { [weak preferences] offset in
             guard let preferences else { return }
             preferences.setOffset(offset, for: preferences.notchEdge)
@@ -71,8 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
         }
         NotificationCenter.default.publisher(for: .wikiVibeShowStatistics)
             .sink { [weak self] _ in
-                self?.preferences?.dashboardTab = .statistics
-                self?.openSettings()
+                self?.showInformer(.statistics)
             }
             .store(in: &cancellables)
         preferences.$hoverStatistic.combineLatest(preferences.$informer, preferences.$notchVisibility)
@@ -117,14 +116,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
             }
             .store(in: &cancellables)
         fleet.show()
-        if preferences.informer.openAtLaunch { openSettings() }
+        if preferences.informer.openAtLaunch { showInformer(.account) }
         return fleet
     }
 
     private func updateLocalizedSurface() {
         fleet?.signInItems = [(
             title: auth.account == nil ? L10n.t("Sign in to WikiVibe…") : L10n.t("WikiVibe account…"),
-            action: { [weak self] in self?.openSettings() }
+            action: { [weak self] in self?.showInformer(.account) }
         )]
         if let preferences {
             let hover: HoverStatistic = preferences.notchVisibility == .hidden ? .hidden : preferences.hoverStatistic
@@ -200,7 +199,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
         fleet.apply(displayPreference: preferences.displayPreference)
         fleet.apply(surfaceStyle: preferences.notchSurfaceStyle)
         fleet.apply(appTheme: preferences.appTheme)
-        accountWindow?.appearance = preferences.appTheme.windowAppearance
         informerPopover.appearance = preferences.appTheme.windowAppearance
         fleet.apply(accentColor: preferences.accentColor)
         fleet.apply(foldsForFullScreen: preferences.foldsForFullScreen)
@@ -211,18 +209,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
             informerPopover.performClose(nil)
             return
         }
-        guard let preferences else { return }
-        guard let screen = button.window?.screen else { return }
+        showInformer(menuReadings.selection)
+    }
+
+    private func showInformer(_ tab: InformerTab) {
+        pendingPresentation?.cancel()
+        menuReadings.selection = tab
+        if informerPopover.isShown {
+            informerPopover.contentViewController?.view.window?.makeKey()
+            return
+        }
+        // The menu bar host attaches its button asynchronously on launch.
+        if presentWhenAttached() { return }
+        pendingPresentation = Task { [weak self] in
+            for _ in 0..<40 {
+                do { try await Task.sleep(for: .milliseconds(50)) } catch { return }
+                guard let self, !Task.isCancelled, !self.presentWhenAttached() else { return }
+            }
+        }
+    }
+
+    private func presentWhenAttached() -> Bool {
+        guard let preferences, let button = statusItem?.button, let window = button.window,
+              window.isVisible, !button.visibleRect.isEmpty, let screen = window.screen else { return false }
+        presentInformer(preferences, button: button, screen: screen)
+        return true
+    }
+
+    private func presentInformer(_ preferences: Preferences, button: NSStatusBarButton, screen: NSScreen) {
         let available = screen.visibleFrame
         let size = CGSize(width: min(504, available.width - 24), height: min(652, available.height - 38))
         let panel = InformerPanelContext(
             readings: menuReadings, size: size,
             close: { [weak self] in self?.informerPopover.performClose(nil) },
-            openWindow: { [weak self] tab in
-                self?.informerPopover.close()
-                preferences.dashboardTab = tab
-                DispatchQueue.main.async { [weak self] in self?.openSettings() }
-            },
             refresh: { [weak self] in self?.refreshReadings() },
             topUp: { [weak self] in self?.openTopUp() }
         )
@@ -252,6 +271,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
             NotificationCenter.default.addObserver(self, selector: #selector(keepInformerOnScreen), name: name, object: window)
         }
         keepInformerOnScreen(nil)
+        auth.setWalletVisible(true)
         window.makeKey()
     }
 
@@ -266,6 +286,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
     }
 
     func popoverDidClose(_ notification: Notification) {
+        auth.setWalletVisible(false)
         for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
             NotificationCenter.default.removeObserver(self, name: name, object: informerPopover.contentViewController?.view.window)
         }
@@ -330,39 +351,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
         }
     }
 
-    func windowWillClose(_ notification: Notification) {
-        guard let window = notification.object as? NSWindow, window === accountWindow else { return }
-        // Only the account window closes; the widget, session and polling stay alive.
-        auth.setWalletVisible(false)
-        NSApp.setActivationPolicy(.accessory)
-    }
-
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
     }
 
     func openSettings() {
-        guard let preferences else { return }
-        if accountWindow == nil {
-            let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 820, height: 620),
-                styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false
-            )
-            window.title = "WikiVibe"
-            window.isReleasedWhenClosed = false
-            window.delegate = self
-            window.appearance = preferences.appTheme.windowAppearance
-            window.contentView = NSHostingView(rootView: WikiVibeAccountView(auth: auth, preferences: preferences, performance: performance, updater: updater))
-            window.contentMinSize = NSSize(width: 420, height: 240)
-            if !window.setFrameUsingName("WikiVibeAccountWindow") { window.center() }
-            window.setFrameAutosaveName("WikiVibeAccountWindow")
-            accountWindow = window
-        }
-        auth.setWalletVisible(true)
-        if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
-        if accountWindow?.isMiniaturized == true { accountWindow?.deminiaturize(nil) }
-        accountWindow?.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        showInformer(.widget)
     }
 
     private func refreshReadings() {
@@ -381,11 +375,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        openSettings()
+        showInformer(menuReadings.selection)
         return true
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        pendingPresentation?.cancel()
         cancellables.removeAll()
         informerPopover.close()
         // Best effort: a sign-in still waiting owns a listening socket, and the

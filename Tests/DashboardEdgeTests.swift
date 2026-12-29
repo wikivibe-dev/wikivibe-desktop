@@ -76,7 +76,7 @@ final class DashboardEdgeTests: XCTestCase {
                     add(snapshot)
                 }
                 XCTAssertTrue(delegate.informerPopover.isShown)
-                XCTAssertNil(delegate.accountWindow)
+                XCTAssertEqual(NSApp.activationPolicy(), .accessory)
             }
         }
         try await click(delegate.informerPopover, x: 111, y: 120)
@@ -88,7 +88,7 @@ final class DashboardEdgeTests: XCTestCase {
         try await openPanel(button, delegate)
         try await click(delegate.informerPopover, x: 60, y: 207)
         XCTAssertEqual(prefs.informer.metrics, [.tokens, .balance])
-        XCTAssertNil(delegate.accountWindow)
+        XCTAssertTrue(delegate.informerPopover.isShown)
     }
 
     @MainActor
@@ -99,6 +99,11 @@ final class DashboardEdgeTests: XCTestCase {
         }
         XCTAssertFalse(button.visibleRect.isEmpty)
         button.performClick(nil)
+        try await waitForPanel(button, delegate)
+    }
+
+    @MainActor
+    private func waitForPanel(_ button: NSStatusBarButton, _ delegate: AppDelegate) async throws {
         for _ in 0..<40 {
             try await Task.sleep(for: .milliseconds(50))
             if let window = delegate.informerPopover.contentViewController?.view.window, window.isVisible {
@@ -144,8 +149,8 @@ final class DashboardEdgeTests: XCTestCase {
         XCTAssertEqual(restored.informer.model(in: ["first", "second"]), "second")
         restored.setWidgetShown(true)
         XCTAssertEqual(restored.notchVisibility, .alwaysShow)
-        let view = NSHostingView(rootView: InformerSettings(preferences: restored,
-                                                           performance: WikiVibePerformanceStore(defaults: defaults)))
+        let view = NSHostingView(rootView: InformerMenu(preferences: restored, readings: InformerValues(),
+                                                       performance: WikiVibePerformanceStore(defaults: defaults), showBonus: true))
         let window = NSWindow(contentRect: NSRect(x: 100, y: 100, width: 390, height: 480),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = view
@@ -175,10 +180,9 @@ final class DashboardEdgeTests: XCTestCase {
         let delegate = AppDelegate(auth: auth)
         let fleet = delegate.startInterface(preferences: prefs)
         defer {
-            delegate.accountWindow?.close()
             delegate.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification))
         }
-        XCTAssertNil(delegate.accountWindow)
+        XCTAssertFalse(delegate.informerPopover.isShown)
         XCTAssertTrue(fleet.controllersForTesting.isEmpty)
         let item = try XCTUnwrap(delegate.statusItem)
         XCTAssertTrue(item.isVisible)
@@ -193,24 +197,59 @@ final class DashboardEdgeTests: XCTestCase {
         let click = try XCTUnwrap(controller.onRefreshProvider)
         let id = try XCTUnwrap(controller.model.snapshots.first).providerID
         await click(id)
-        let window = try XCTUnwrap(delegate.accountWindow)
+        try await waitForPanel(try XCTUnwrap(item.button), delegate)
+        let window = try XCTUnwrap(delegate.informerPopover.contentViewController?.view.window)
         XCTAssertTrue(window.isVisible)
+        XCTAssertEqual(delegate.menuReadings.selection, .account)
         await click(id)
         XCTAssertTrue(window.isVisible)
+        NotificationCenter.default.post(name: .wikiVibeShowStatistics, object: nil)
+        XCTAssertEqual(delegate.menuReadings.selection, .statistics)
+        XCTAssertTrue(delegate.informerPopover.contentViewController?.view.window === window)
+        delegate.openSettings()
+        XCTAssertEqual(delegate.menuReadings.selection, .widget)
         XCTAssertTrue(delegate.statusItem === item && item.isVisible)
         prefs.setWidgetShown(false)
         fleet.apply(prefs.notchVisibility)
-        window.performClose(nil)
-        XCTAssertFalse(window.isVisible)
+        delegate.informerPopover.close()
+        XCTAssertFalse(delegate.informerPopover.isShown)
         XCTAssertTrue(fleet.controllersForTesting.isEmpty)
         XCTAssertTrue(delegate.statusItem === item && item.isVisible)
         XCTAssertTrue(item.button?.window?.isVisible == true)
-        try await openPanel(try XCTUnwrap(item.button), delegate)
+        NotificationCenter.default.post(name: .wikiVibeShowStatistics, object: nil)
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertTrue(delegate.informerPopover.isShown)
+        XCTAssertEqual(delegate.menuReadings.selection, .statistics)
         let content = try XCTUnwrap(delegate.informerPopover.contentViewController?.view)
         try await self.click(delegate.informerPopover, x: 36, y: content.bounds.height - 20)
-        XCTAssertFalse(delegate.informerPopover.isShown)
-        XCTAssertTrue(window.isVisible)
+        XCTAssertTrue(delegate.informerPopover.isShown)
+        XCTAssertEqual(delegate.menuReadings.selection, .account)
+        XCTAssertEqual(NSApp.activationPolicy(), .accessory)
         XCTAssertTrue(fleet.controllersForTesting.isEmpty)
+    }
+
+    @MainActor
+    func testLaunchAndReopenUseOnlyThePanel() async throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let prefs = Preferences(defaults: defaults)
+        prefs.informer.openAtLaunch = true
+        prefs.notchVisibility = .hidden
+        let policy = NSApp.activationPolicy()
+        let delegate = AppDelegate(auth: WikiVibeAuthCoordinator(store: StubSessionStore(session: nil), defaults: defaults))
+        defer {
+            delegate.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification))
+            NSApp.setActivationPolicy(policy)
+            defaults.removePersistentDomain(forName: suite)
+        }
+        delegate.startInterface(preferences: prefs)
+        try await waitForPanel(try XCTUnwrap(delegate.statusItem?.button), delegate)
+        XCTAssertTrue(delegate.informerPopover.isShown)
+        XCTAssertEqual(delegate.menuReadings.selection, .account)
+        delegate.informerPopover.close()
+        XCTAssertTrue(delegate.applicationShouldHandleReopen(NSApp, hasVisibleWindows: false))
+        XCTAssertTrue(delegate.informerPopover.isShown)
+        XCTAssertEqual(NSApp.activationPolicy(), .accessory)
     }
 
     func testRewardsAreIndependentOfBonus() {
