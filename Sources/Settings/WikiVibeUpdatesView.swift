@@ -5,8 +5,14 @@ struct WikiVibeUpdatesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(Updater.versionLabel(display: updater.currentVersion, build: updater.currentBuild))
-                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                WikiVibeLogo(size: 38)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("WikiVibe").font(.headline)
+                    Text(Updater.versionLabel(display: updater.currentVersion, build: updater.currentBuild))
+                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                }
+            }
             if let prompt = updater.prompt {
                 switch prompt.phase {
                 case .available:
@@ -46,7 +52,7 @@ struct WikiVibeUpdatesView: View {
                 Toggle(L10n.t("Check for updates automatically"), isOn: Binding(
                     get: { updater.automatic }, set: { updater.automatic = $0 }
                 ))
-                .toggleStyle(.switch)
+                .toggleStyle(WikiVibeSwitch())
                 .controlSize(.small)
                 Button(L10n.t("Check now")) { updater.checkNow() }
                     .disabled(!updater.canCheck)

@@ -2,11 +2,11 @@ import SwiftUI
 
 /// Account-window-only colors. No environment defaults leak into the widget.
 enum AccountControlPalette {
-    // WikiVibe Design's action fill is not a foreground color on dark surfaces.
-    static let accent = Color(hex: 0x2948EA)
-    static let accentHover = Color(hex: 0x203BC9)
-    static let darkLink = Color(hex: 0x9DAFFF)
-    static let lightLink = Color(hex: 0x2848DC)
+    static let accent = Color(hex: 0xFFCF52)
+    static let accentHover = Color(hex: 0xFFB92F)
+    static let onAccent = Color.black
+    static let darkLink = Color(hex: 0xFFDC83)
+    static let lightLink = Color(hex: 0x714900)
 
     static func link(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? darkLink : lightLink
@@ -24,18 +24,52 @@ enum AccountControlPalette {
     }
 
     static func panel(_ scheme: ColorScheme) -> Color {
-        switch Palette.currentTheme {
-        case .black: return scheme == .dark ? Color(red: 0.045, green: 0.065, blue: 0.10) : Color(nsColor: .controlBackgroundColor)
-        case .gray: return Color(hex: 0x2C2C2E)
-        case .white: return Color(hex: 0xFFFFFF)
-        }
+        Color(hex: scheme == .dark ? 0x191919 : 0xF7F6F2)
     }
     static func surface(_ scheme: ColorScheme) -> Color {
-        switch Palette.currentTheme {
-        case .black: return (scheme == .dark ? Color.white : Color.black).opacity(0.055)
-        case .gray: return Color.white.opacity(0.07)
-        case .white: return Color.black.opacity(0.05)
+        (scheme == .dark ? Color.white : Color.black).opacity(0.065)
+    }
+}
+
+struct WikiVibeSegments<Value: Hashable>: View {
+    @Binding var selection: Value
+    let options: [Value]
+    let title: (Value) -> String
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(options, id: \.self) { option in
+                let selected = selection == option
+                Button { selection = option } label: {
+                    Text(title(option)).font(.callout.weight(.semibold))
+                        .foregroundStyle(selected ? AccountControlPalette.onAccent : Color.primary)
+                        .frame(maxWidth: .infinity, minHeight: 28)
+                        .background(selected ? AccountControlPalette.accent : .clear, in: RoundedRectangle(cornerRadius: 8))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+            }
         }
+        .padding(3).background(.primary.opacity(0.065), in: RoundedRectangle(cornerRadius: 11))
+        .accessibilityElement(children: .contain)
+    }
+}
+
+struct WikiVibeSwitch: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: {
+            HStack {
+                configuration.label
+                Spacer(minLength: 6)
+                Capsule().fill(configuration.isOn ? AccountControlPalette.accent : Color.primary.opacity(0.22))
+                    .frame(width: 38, height: 22)
+                    .overlay(alignment: configuration.isOn ? .trailing : .leading) {
+                        WikiVibeLogo(size: 18).clipShape(Circle()).padding(2)
+                    }
+            }.contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label }.toggleStyle(.switch) }
     }
 }
 
@@ -71,7 +105,7 @@ struct AetherCheckboxStyle: ToggleStyle {
                         .strokeBorder(configuration.isOn ? Color.clear : Color.primary.opacity(0.55), lineWidth: 1)
                     if configuration.isOn {
                         Image(systemName: "checkmark")
-                            .font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                            .font(.system(size: 10, weight: .bold)).foregroundStyle(AccountControlPalette.onAccent)
                     }
                 }
                 .frame(width: 17, height: 17)

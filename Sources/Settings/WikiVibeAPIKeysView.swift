@@ -4,15 +4,13 @@ struct WikiVibeAPIKeysView: View {
     @ObservedObject var auth: WikiVibeAuthCoordinator
     @ObservedObject var model: WikiVibeKeysController
     @Environment(\.colorScheme) private var colorScheme
+    @State private var choosingModels = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             if auth.account == nil {
                 Text(L10n.t("Sign in to load API keys from your account.")).foregroundStyle(.secondary)
             } else {
-                keyControls
-                agentControls
-                WikiVibeAgentInstallView(auth: auth, model: model)
                 if let message = model.installationMessage {
                     HStack { ProgressView().controlSize(.small); Text(message).font(.callout) }
                         .accessibilityIdentifier("agents.install.progress")
@@ -21,237 +19,353 @@ struct WikiVibeAPIKeysView: View {
                     Text(error).font(.callout).foregroundStyle(AccountControlPalette.ink(.failure, colorScheme)).textSelection(.enabled)
                         .accessibilityIdentifier("keys.error")
                 }
-                if let result = model.result { resultView(result) }
+                if let report = model.preview, !model.isRestoring, model.installationAgent == nil {
+                    stepHeader(L10n.t("Review installation"), step: 3)
+                    review(report)
+                    confirmationButtons(report)
+                } else if choosingModels && !model.models.isEmpty {
+                    stepHeader(L10n.t("Choose models"), step: 2)
+                    modelSelection
+                } else {
+                    if let result = model.result { resultView(result) }
+                    stepHeader(L10n.t("Model installation"), step: 1)
+                    keyControls
+                    agentControls
+                    DisclosureGroup(L10n.t("Install a new agent")) {
+                        WikiVibeAgentInstallView(auth: auth, model: model)
+                    }
+                    DisclosureGroup(L10n.t("Advanced and backups")) { advancedControls }
+                }
             }
         }
-        .sheet(isPresented: Binding(get: { model.preview != nil }, set: { if !$0 { model.cancelPreview() } })) {
-            if let preview = model.preview { previewView(preview) }
+        .disabled(model.isBusy)
+        .buttonStyle(SettingsButtonStyle(dashboard: true))
+        .onChange(of: model.models.isEmpty) { if model.models.isEmpty { choosingModels = false } }
+        .sheet(item: Binding(get: {
+            model.isRestoring || model.installationAgent != nil ? model.preview : nil
+        }, set: { report in
+            if report == nil && (model.isRestoring || model.installationAgent != nil) { model.cancelPreview() }
+        })) { report in
+            VStack(alignment: .leading, spacing: 12) {
+                Text(model.isRestoring ? L10n.t("Restore agent configurations") : L10n.t("Install and configure"))
+                    .font(.headline)
+                ScrollView { review(report) }
+                confirmationButtons(report)
+            }
+            .padding(16)
+            .frame(width: 420, height: 370)
+            .presentationBackground(AccountControlPalette.panel(colorScheme))
+            .buttonStyle(SettingsButtonStyle(dashboard: true))
         }
+    }
+
+    private func stepHeader(_ title: String, step: Int) -> some View {
+        VStack(spacing: 6) {
+            HStack {
+                Text(title).font(.headline)
+                Spacer(minLength: 4)
+                if model.isBusy && model.installationMessage == nil { ProgressView().controlSize(.small) }
+                if step > 1 {
+                    Button {
+                        model.cancelPreview()
+                        choosingModels = step == 3
+                    } label: {
+                        Label(L10n.t("Back"), systemImage: "arrow.left")
+                    }
+                    .accountLink(colorScheme)
+                    .accessibilityIdentifier("keys.back")
+                }
+                Text(L10n.t("Step \(step) of 3")).font(.caption).foregroundStyle(.secondary)
+            }
+            ProgressView(value: Double(step), total: 3).progressViewStyle(.linear).tint(AccountControlPalette.accent)
+        }
+    }
+
+    private func keyTitle(_ key: WikiVibeAccountKey) -> String {
+        let name = key.displayName
+        return name.isEmpty ? L10n.t("Key #\(key.id)") : name
     }
 
     private var keyControls: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(L10n.t("Account keys")).font(.subheadline.weight(.medium))
-                Spacer()
-                if model.isBusy { ProgressView().controlSize(.small) }
-                Button { Task { await model.load(auth: auth) } } label: {
-                    Image(systemName: "arrow.clockwise")
-                }
-                .help(L10n.t("Reload API keys"))
-                .buttonStyle(SettingsButtonStyle(dashboard: true))
-                .controlSize(.small)
-                .accessibilityLabel(L10n.t("Reload API keys"))
-                .accessibilityIdentifier("keys.reload")
-                .disabled(model.isBusy)
-            }
-            Picker(L10n.t("Account keys"), selection: Binding(get: { model.scope }, set: { scope in
-                Task { await model.changeScope(scope, auth: auth) }
-            })) {
-                Text(KeyScope.personal.title).tag(KeyScope.personal)
-                Text(KeyScope.team.title).tag(KeyScope.team)
-            }.pickerStyle(.segmented).labelsHidden()
-            if model.hasLoaded && !model.keys.isEmpty {
-                Text(L10n.t("API keys loaded: \(model.keys.count)")).font(.caption).foregroundStyle(.secondary)
-                    .accessibilityIdentifier("keys.loaded")
+                Text(L10n.t("WikiVibe key")).font(.subheadline.weight(.semibold))
+                WikiVibeSegments(selection: Binding(get: { model.scope }, set: { scope in
+                    Task { await model.changeScope(scope, auth: auth) }
+                }), options: [KeyScope.personal, .team], title: \.title)
+                .accessibilityLabel(L10n.t("Account keys"))
+                Button { Task { await model.load(auth: auth) } } label: { Image(systemName: "arrow.clockwise") }
+                    .help(L10n.t("Reload API keys"))
+                    .buttonStyle(SettingsButtonStyle(compact: true, dashboard: true))
+                    .accessibilityLabel(L10n.t("Reload API keys"))
+                    .accessibilityIdentifier("keys.reload")
             }
             if model.hasLoaded && model.keys.isEmpty {
-                Text(L10n.t("No API keys were found. Create a key in the WikiVibe panel, then reload.")).foregroundStyle(.secondary)
+                Text(L10n.t("No API keys were found. Create a key in the WikiVibe panel, then reload."))
+                    .font(.caption).foregroundStyle(.secondary)
                 Link(L10n.t("Open WikiVibe panel"), destination: WikiVibeAuthContract.api.appendingPathComponent("keys"))
                     .accountLink(colorScheme)
-            }
-            AetherSelectionMenu(L10n.t("API key"), selection: $model.selectedKeyID,
-                                options: [nil] + model.keys.map { Optional($0.id) }, accent: .purple,
-                                identifier: "keys.selection", title: { id in
+            } else {
+                AetherSelectionMenu(L10n.t("API key"), selection: $model.selectedKeyID,
+                                    options: [nil] + model.keys.map { Optional($0.id) },
+                                    identifier: "keys.selection", title: { id in
                     guard let id, let key = model.keys.first(where: { $0.id == id }) else { return L10n.t("Choose an API key") }
-                    return key.displayName.isEmpty ? L10n.t("Key #\(key.id)") : key.displayName
-               }, enabled: { id in id == nil || model.keys.first(where: { $0.id == id })?.isUsable == true })
-            if let key = model.selectedKey {
-                Text(key.isUsable ? L10n.t("Active key · value hidden") : L10n.t("This key is inactive, expired, or unavailable."))
-                    .font(.caption).foregroundStyle(.secondary)
-                if let protocols = key.protocols {
-                    Text(L10n.t("Allowed protocols: \(protocols.joined(separator: ", "))"))
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                } else {
-                    Text(L10n.t("This key does not report protocol restrictions. Compatibility must be checked in the agent."))
-                        .font(.caption).foregroundStyle(.secondary)
+                    return keyTitle(key)
+                }, enabled: { id in id == nil || model.keys.first(where: { $0.id == id })?.isUsable == true })
+                .disabled(model.keys.isEmpty)
+                if let key = model.selectedKey, !key.isUsable {
+                    Text(L10n.t("This key is inactive, expired, or unavailable."))
+                        .font(.caption).foregroundStyle(AccountControlPalette.ink(.warning, colorScheme))
                 }
             }
-            AetherSelectionMenu(L10n.t("API base URL"), selection: $model.gateway,
-                                options: WikiVibeGateway.allCases, accent: .purple,
-                                identifier: "keys.gateway", title: { $0.rawValue })
-            Text(L10n.t("Key values stay in memory. Loading keys and models does not change agent settings or run inference."))
-                .font(.caption).foregroundStyle(.secondary)
         }
-        .disabled(model.isBusy)
     }
 
     private var agentControls: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(L10n.t("Configure agents")).font(.subheadline.weight(.medium))
-            ForEach(WikiVibeAgent.allCases) { agent in
-                let supported = agent.supports(model.selectedKey?.protocols)
-                Toggle(isOn: Binding(get: { model.agents.contains(agent) && supported }, set: { selected in
-                    if selected { model.agents.insert(agent) } else { model.agents.remove(agent) }
-                })) {
-                    HStack {
-                        Text(agent.title)
-                        if !supported { Text(L10n.t("Protocol not allowed")).font(.caption).foregroundStyle(.secondary) }
+        let supported = WikiVibeAgent.allCases.filter { $0.supports(model.selectedKey?.protocols) }
+        let allSelected = !supported.isEmpty && model.agents.isSuperset(of: supported)
+        return VStack(alignment: .leading, spacing: 8) {
+            selectionHeader(L10n.t("Where should models be added?"), allSelected: allSelected) {
+                model.agents = allSelected ? [] : Set(supported)
+            }.disabled(supported.isEmpty)
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
+                ForEach(WikiVibeAgent.allCases) { agent in
+                    let allowed = supported.contains(agent)
+                    Toggle(isOn: Binding(get: { model.agents.contains(agent) && allowed }, set: { selected in
+                        if selected { model.agents.insert(agent) } else { model.agents.remove(agent) }
+                    })) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(agent.title).font(.callout.weight(.medium))
+                            if !allowed { Text(L10n.t("Protocol not allowed")).font(.caption2).foregroundStyle(.secondary) }
+                        }
                     }
+                    .toggleStyle(AetherCheckboxStyle())
+                    .accessibilityIdentifier("keys.agent.\(agent.rawValue)")
+                    .disabled(!allowed)
                 }
-                .toggleStyle(AetherCheckboxStyle())
-                .accessibilityIdentifier("keys.agent.\(agent.rawValue)")
-                .disabled(model.isBusy || !supported)
             }
             if WikiVibeAgentService.nodeURL == nil {
                 Text(WikiVibeKeysError.nodeMissing.localizedDescription).font(.caption).foregroundStyle(.secondary)
             }
-            Button(L10n.t("Load models")) {
-                Task { await model.loadModels(auth: auth) }
-            }
-            .buttonStyle(SettingsButtonStyle(kind: .prominent, dashboard: true))
-            .controlSize(.regular)
-            .accessibilityIdentifier("keys.loadModels")
-            .disabled(model.isBusy || model.selectedKey?.isUsable != true)
-            if !model.models.isEmpty { modelSelection }
-            if model.effectiveAgents.contains(.opencode) {
-                Toggle(L10n.t("Combine identical WikiVibe routes in OpenCode"), isOn: $model.mergeOpenCodeRoutes)
-                    .toggleStyle(AetherCheckboxStyle())
-                    .disabled(model.isBusy)
-                if model.mergeOpenCodeRoutes {
-                    Text(L10n.t("Review aliases before removal. References in projects or other files are not changed."))
-                        .font(.caption).foregroundStyle(.secondary)
+            nextButton(L10n.t("Choose models")) {
+                Task {
+                    await model.loadModels(auth: auth)
+                    choosingModels = model.error == nil && !model.models.isEmpty
                 }
             }
-            Button(L10n.t("Preview configuration changes…")) {
-                Task { await model.prepare(auth: auth) }
-            }
-            .buttonStyle(SettingsButtonStyle(dashboard: true))
-            .controlSize(.regular)
-            .accessibilityIdentifier("keys.preview")
-            .disabled(!model.canPreview || WikiVibeAgentService.nodeURL == nil)
-            Button(L10n.t("Preview restoring agent backups…")) {
-                Task { await model.prepare(auth: auth, restore: true) }
-            }
-            .buttonStyle(SettingsButtonStyle(dashboard: true))
-            .controlSize(.small)
-            .font(.caption)
-            .accessibilityIdentifier("keys.restore")
-            .disabled(model.isBusy || model.agents.isEmpty || WikiVibeAgentService.nodeURL == nil)
+            .accessibilityIdentifier("keys.loadModels")
+            .disabled(model.selectedKey?.isUsable != true || model.effectiveAgents.isEmpty)
         }
     }
 
-    private var modelSelection: some View {
-        VStack(alignment: .leading) {
+    private func selectionHeader(_ title: String, allSelected: Bool, action: @escaping () -> Void) -> some View {
+        HStack {
+            Text(title).font(.subheadline.weight(.semibold))
+            Spacer(minLength: 4)
+            Button(allSelected ? L10n.t("Clear selection") : L10n.t("Select all"), action: action)
+                .accountLink(colorScheme).font(.callout)
+        }
+    }
+
+    private func nextButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             HStack {
-                Text("\(model.selectedModels.count) / \(model.models.count)").monospacedDigit()
-                Button(L10n.t("All models")) { model.selectModels(Set(model.models.map(\.id))) }
-                Button(L10n.t("Clear selection")) { model.selectModels([]) }
+                Text(title)
+                Image(systemName: "arrow.right")
+            }.frame(maxWidth: .infinity)
+        }
+        .buttonStyle(SettingsButtonStyle(kind: .prominent, dashboard: true))
+    }
+
+    private var advancedControls: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if model.hasLoaded && !model.keys.isEmpty {
+                Text(L10n.t("API keys loaded: \(model.keys.count)")).accessibilityIdentifier("keys.loaded")
+            }
+            if let key = model.selectedKey {
+                if let protocols = key.protocols {
+                    Text(L10n.t("Allowed protocols: \(protocols.joined(separator: ", "))"))
+                } else {
+                    Text(L10n.t("This key does not report protocol restrictions. Compatibility must be checked in the agent."))
+                }
+            }
+            AetherSelectionMenu(L10n.t("API base URL"), selection: $model.gateway,
+                                options: WikiVibeGateway.allCases,
+                                identifier: "keys.gateway", title: { $0.rawValue })
+            if model.effectiveAgents.contains(.opencode) {
+                Toggle(L10n.t("Combine identical WikiVibe routes in OpenCode"), isOn: $model.mergeOpenCodeRoutes)
+                    .toggleStyle(AetherCheckboxStyle())
+                if model.mergeOpenCodeRoutes {
+                    Text(L10n.t("Review aliases before removal. References in projects or other files are not changed."))
+                }
+            }
+            Divider()
+            if !model.agents.isEmpty {
+                Text(L10n.t("Agents") + ": " + WikiVibeAgent.allCases.filter { model.agents.contains($0) }.map(\.title).joined(separator: ", "))
+            }
+            Button(L10n.t("Preview restoring agent backups…")) {
+                Task { await model.prepare(auth: auth, restore: true) }
+            }
+            .accessibilityIdentifier("keys.restore")
+            .disabled(model.agents.isEmpty || WikiVibeAgentService.nodeURL == nil)
+        }
+        .font(.caption)
+        .padding(.top, 6)
+    }
+
+    private var modelSelection: some View {
+        let allSelected = model.selectedModels.count == model.models.count
+        return VStack(alignment: .leading, spacing: 8) {
+            if let key = model.selectedKey {
+                Text(keyTitle(key) + " · " + model.effectiveAgents.map(\.title).joined(separator: ", "))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            selectionHeader(L10n.t("Available models: \(model.models.count)"), allSelected: allSelected) {
+                model.selectModels(allSelected ? [] : Set(model.models.map(\.id)))
             }
             ScrollView {
-                LazyVStack(alignment: .leading) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 175))], spacing: 6) {
                     ForEach(model.models, id: \.id) { item in
                         Toggle(item.id, isOn: Binding(get: { model.selectedModels.contains(item.id) }, set: { enabled in
                             var ids = model.selectedModels
                             if enabled { ids.insert(item.id) } else { ids.remove(item.id) }
                             model.selectModels(ids)
-                        })).toggleStyle(AetherCheckboxStyle()).font(.caption.monospaced())
+                        }))
+                        .toggleStyle(AetherCheckboxStyle()).font(.caption.monospaced())
+                        .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-            }.frame(maxHeight: 180)
-            Text(L10n.t("Only selected models will remain in the managed WikiVibe catalog."))
-                .font(.caption).foregroundStyle(.secondary)
-        }.disabled(model.isBusy)
+            }.frame(height: 208)
+            Text(L10n.t("Selected") + ": \(model.selectedModels.count) / \(model.models.count)")
+                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            if !allSelected {
+                Text(L10n.t("Only selected models will remain in the managed WikiVibe catalog."))
+                    .font(.caption).foregroundStyle(AccountControlPalette.ink(.warning, colorScheme))
+            }
+            nextButton(L10n.t("Review changes")) { Task { await model.prepare(auth: auth) } }
+                .accessibilityIdentifier("keys.preview")
+                .disabled(!model.canPreview || WikiVibeAgentService.nodeURL == nil)
+        }
     }
 
-    private func previewView(_ report: WikiVibeAgentReport) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text(model.isRestoring ? L10n.t("Restore agent configurations") : L10n.t("Review agent configuration changes"))
-                .font(.title2.bold())
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    if !model.isRestoring {
-                        Text(model.gateway.rawValue).font(.callout.monospaced())
-                        if let key = model.selectedKey {
-                            Text(key.displayName.isEmpty ? L10n.t("Key #\(key.id)") : key.displayName)
-                                .font(.callout.weight(.medium))
-                        }
-                        if let agent = model.installationAgent {
-                            Label(agent.title, systemImage: "terminal").font(.headline)
-                            Text(agent.installCommand).font(.caption.monospaced())
-                            Text(L10n.t("After installation succeeds, WikiVibe writes the selected key and models to this agent only. If the installer changes a configuration file, review the updated preview before writing."))
-                                .foregroundStyle(AccountControlPalette.ink(.warning, colorScheme))
-                        }
-                        catalogChanges(report)
-                        Text(model.scope.title)
-                        Text(L10n.t("Available models: \(model.selectedModels.count)"))
-                        DisclosureGroup(L10n.t("View available models")) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                ForEach(model.models.filter { model.selectedModels.contains($0.id) }, id: \.self) { item in
-                                    Text("\(item.id) · \(WikiVibeKeysController.contextLabel(model.contextWindows[item.id]))").font(.caption.monospaced())
-                                }
-                            }.frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                    }
-                    if report.changes?.isEmpty != false {
-                        Text(L10n.t("No files can be changed for this selection.")).foregroundStyle(.secondary)
-                    } else {
-                        Text(L10n.t("Files to change")).font(.headline)
-                        fileRows(report)
-                    }
-                    failures(report)
-                    Divider()
-                    Text(L10n.t("The API key will be stored as plain text in agent configuration files. Backups may contain previous keys and other secrets. Files use permissions 0600; backup folders use 0700."))
-                    Text(L10n.t("Only standard files in your local home folder are changed. Project settings, environment variables and custom agent homes can override them. Restart the agent after applying."))
-                    if model.isRestoring {
-                        Text(L10n.t("Restore returns the original files, or removes files created by WikiVibe. Files edited after applying are not overwritten."))
-                    } else {
-                        Text(L10n.t("OpenCode: choose a model in its menu. oh-my-pi: /model; their current model selections and model roles are kept."))
-                        if model.installationAgent == .codex || model.installationAgent == nil && model.effectiveAgents.contains(.codex) {
-                            Text(L10n.t("Codex: when text models are available, this activates WikiVibe as the default provider, keeps an available text model or selects the first one, and clears the profile selection. An image-only catalog does not change the current text route. Restart Codex; restore returns the original configuration."))
-                                .foregroundStyle(AccountControlPalette.ink(.warning, colorScheme))
-                        }
-                        if model.installationAgent == .claude || model.installationAgent == nil && model.effectiveAgents.contains(.claude) {
-                            Text(L10n.t("Claude Code: this replaces the global Anthropic gateway and authentication token. Choose an available model with /model in a new session. The model picker requires Claude Code 2.1.242 or newer."))
-                                .foregroundStyle(AccountControlPalette.ink(.warning, colorScheme))
-                        }
-                        Text(L10n.t("The model list proves access only to the catalog, not support for streaming, tools, reasoning or image generation."))
-                        Text(L10n.t("Image output and reasoning support depend on the client and gateway. Setup never generates images."))
-                    }
-                    Text(L10n.t("Each file is written separately. A failure can leave partial changes; review the result and use backups when necessary."))
+    private func review(_ report: WikiVibeAgentReport) -> some View {
+        let targets = WikiVibeAgent.allCases.filter { agent in
+            report.changes?.contains { $0.agentId == agent.rawValue } == true
+        }
+        return VStack(alignment: .leading, spacing: 8) {
+            if !model.isRestoring {
+                if let key = model.selectedKey {
+                    Text(keyTitle(key) + " · " + model.scope.title).fontWeight(.medium)
                 }
-                .font(.callout)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .textSelection(.enabled)
+                Text(model.gateway.rawValue).font(.caption.monospaced()).foregroundStyle(.secondary)
+                if let agent = model.installationAgent {
+                    Label(agent.title, systemImage: "terminal").font(.headline)
+                    Text(agent.installCommand).font(.caption.monospaced())
+                    Text(L10n.t("The third-party installer does not receive your API key."))
+                        .foregroundStyle(AccountControlPalette.ink(.warning, colorScheme))
+                }
+                if !targets.isEmpty {
+                    Text(targets.map(\.title).joined(separator: ", ")).fontWeight(.semibold)
+                }
+                selectedModelSummary
+                catalogChanges(report)
             }
-            HStack {
-                Button(L10n.t("Cancel")) { model.cancelPreview() }.keyboardShortcut(.cancelAction)
-                Spacer()
-                Button(model.isRestoring ? L10n.t("Confirm restore") : model.installationAgent != nil ? L10n.t("Install and configure") : L10n.t("Confirm and write files")) {
-                    Task { await model.apply(auth: auth) }
+            if report.changes?.isEmpty != false {
+                Text(L10n.t("No files can be changed for this selection.")).foregroundStyle(.secondary)
+            } else if model.isRestoring {
+                fileRows(report)
+                Text(L10n.t("Restore returns the original files, or removes files created by WikiVibe. Files edited after applying are not overwritten."))
+            } else {
+                DisclosureGroup(L10n.t("Files to change")) { fileRows(report) }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L10n.t("The API key is stored in plain text. Backups may contain secrets."))
+                    if targets.contains(.codex) {
+                        Text(L10n.t("Codex: text models make WikiVibe the default provider and clear the active profile."))
+                    }
+                    if targets.contains(.claude) {
+                        Text(L10n.t("Claude Code: replaces the global Anthropic gateway and token."))
+                    }
                 }
-                .buttonStyle(SettingsButtonStyle(kind: .prominent, dashboard: true))
-                .accessibilityIdentifier("keys.confirm")
-                .keyboardShortcut(.defaultAction)
-                .disabled(report.changes?.isEmpty != false || model.isBusy)
+                .foregroundStyle(AccountControlPalette.ink(.warning, colorScheme))
+            }
+            if (report.changes?.count ?? 0) > 1 {
+                Text(L10n.t("If a file fails, earlier changes remain."))
+            }
+            failures(report)
+        }
+        .font(.caption)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .textSelection(.enabled)
+    }
+
+    private var selectedModelSummary: some View {
+        let selected = model.models.filter { model.selectedModels.contains($0.id) }
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(L10n.t("Selected models: \(selected.count)")).fontWeight(.medium)
+            ForEach(selected.prefix(3), id: \.id) { item in selectedModelRow(item) }
+            if selected.count > 3 {
+                DisclosureGroup(L10n.t("Show \(selected.count - 3) more")) {
+                    ForEach(selected.dropFirst(3), id: \.id) { item in selectedModelRow(item) }
+                }
             }
         }
-        .padding(24)
-        .frame(minWidth: 420, idealWidth: 600, maxWidth: 700, minHeight: 400, idealHeight: 620)
-        .background(AccountControlPalette.panel(colorScheme))
-        .presentationBackground(AccountControlPalette.panel(colorScheme))
-        .buttonStyle(SettingsButtonStyle(dashboard: true))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(AccountControlPalette.surface(colorScheme), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func selectedModelRow(_ item: WikiVibeModel) -> some View {
+        HStack {
+            Text(item.id)
+            Spacer(minLength: 4)
+            if let context = model.contextWindows[item.id] {
+                Text(WikiVibeKeysController.contextLabel(context)).foregroundStyle(.secondary)
+            }
+        }
+        .font(.caption.monospaced())
+    }
+
+    private func confirmationButtons(_ report: WikiVibeAgentReport) -> some View {
+        let title = model.isRestoring ? L10n.t("Confirm restore") : model.installationAgent != nil
+            ? L10n.t("Install and configure") : L10n.t("Install models in agents")
+        return HStack {
+            Button(L10n.t("Cancel")) {
+                model.cancelPreview()
+                choosingModels = false
+            }
+            .keyboardShortcut(.cancelAction)
+            Spacer(minLength: 0)
+            Button(title) {
+                Task {
+                    guard let stamp = report.fingerprint, model.preview?.fingerprint == stamp else { return }
+                    choosingModels = false
+                    await model.apply(auth: auth)
+                }
+            }
+            .buttonStyle(SettingsButtonStyle(kind: .prominent, dashboard: true))
+            .accessibilityIdentifier("keys.confirm")
+            .disabled(report.changes?.isEmpty != false || report.fingerprint == nil || model.isBusy)
+        }
     }
 
     private func catalogChanges(_ report: WikiVibeAgentReport) -> some View {
         ForEach(report.catalogs ?? []) { change in
             VStack(alignment: .leading, spacing: 4) {
-                Text(WikiVibeAgent(rawValue: change.agentId)?.title ?? change.agentId).bold()
-                modelChanges(L10n.t("Added models"), ids: change.added)
-                modelChanges(L10n.t("Removed models"), ids: change.removed)
-                modelChanges(L10n.t("Changed models"), ids: change.changed)
-                if change.added.isEmpty && change.removed.isEmpty && change.changed.isEmpty {
-                    Text(L10n.t("No model changes")).foregroundStyle(.secondary)
+                DisclosureGroup {
+                    modelChanges(L10n.t("Added models"), ids: change.added)
+                    modelChanges(L10n.t("Removed models"), ids: change.removed)
+                    modelChanges(L10n.t("Changed models"), ids: change.changed)
+                } label: {
+                    HStack {
+                        Text(WikiVibeAgent(rawValue: change.agentId)?.title ?? change.agentId).bold()
+                        Spacer(minLength: 4)
+                        if change.added.isEmpty && change.removed.isEmpty && change.changed.isEmpty {
+                            Text(L10n.t("No model changes")).foregroundStyle(.secondary)
+                        } else {
+                            Text("+\(change.added.count)  −\(change.removed.count)  ~\(change.changed.count)").monospacedDigit()
+                        }
+                    }
                 }
                 if !change.staleSelections.isEmpty {
                     Text(L10n.t("Some selected models are no longer in this catalog. Review the selections below."))
@@ -307,6 +421,11 @@ struct WikiVibeModelContextsView: View {
     @ObservedObject var model: WikiVibeKeysController
 
     var body: some View {
+        DisclosureGroup(L10n.t("Model context windows")) { contextControls }
+            .disabled(model.isBusy || model.preview != nil)
+    }
+
+    private var contextControls: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(L10n.t("Choose a local budget. No override restores the baseline for unchanged managed files; later manual context edits are kept. This does not increase server capacity."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -315,7 +434,6 @@ struct WikiVibeModelContextsView: View {
                     get: { model.contextWindows[item.id] },
                     set: { model.contextWindows[item.id] = $0 }
                 ))
-                .disabled(model.isBusy)
             }
             Text(L10n.t("Sources checked 2026-10-17. Provider limits do not confirm gateway capacity. Output and agent headroom reduce usable input."))
                 .font(.caption2).foregroundStyle(.secondary)

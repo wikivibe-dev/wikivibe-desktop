@@ -1,39 +1,20 @@
 import AppKit
 import SwiftUI
 
-/// The three surfaces the app is painted in: the notch, its tooltips and the
-/// account window.
-///
-/// Raw values are persistence keys, not display copy: keeping them stable lets
-/// labels change without losing an existing choice. `black` is the default and
-/// is a strict no-op — the notch keeps its frame-sampled black and the account
-/// window keeps following the Mac's Appearance, exactly as before this option
-/// existed. `gray` and `white` pin the appearance, because a neutral surface
-/// only reads as one when the text on it is chosen for it, not inherited from
-/// whatever the desktop happens to be.
+/// Case names preserve the saved notch colors. The picker lists them by
+/// account window appearance, with the system setting first.
 enum AppTheme: String, CaseIterable, Identifiable {
     case black
-    case gray
     case white
+    case gray
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .black: return L10n.t("Black")
-        case .gray: return L10n.t("Gray")
-        case .white: return L10n.t("White")
-        }
-    }
-
-    var explanation: String {
-        switch self {
-        case .black:
-            return L10n.t("The original opaque black notch. The account window follows this Mac's Appearance settings.")
-        case .gray:
-            return L10n.t("Neutral gray surfaces with light text. Softer than black, still dark whatever the Mac is doing.")
-        case .white:
-            return L10n.t("Light surfaces with dark text, matching the Mac's light appearance.")
+        case .black: return L10n.t("Follow system")
+        case .white: return L10n.t("Light")
+        case .gray: return L10n.t("Dark")
         }
     }
 

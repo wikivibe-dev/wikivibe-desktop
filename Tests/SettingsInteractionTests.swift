@@ -33,8 +33,8 @@ final class SettingsInteractionTests: XCTestCase {
             XCTAssertGreaterThanOrEqual((max(a, b) + 0.05) / (min(a, b) + 0.05), 4.5)
         }
 
-        check(.white, AccountControlPalette.accent)
-        check(.white, AccountControlPalette.accentHover)
+        check(AccountControlPalette.onAccent, AccountControlPalette.accent)
+        check(AccountControlPalette.onAccent, AccountControlPalette.accentHover)
         for scheme in [ColorScheme.light, .dark] {
             let paper = Color(hex: scheme == .light ? 0xF2F2F7 : 0x3A3A3C)
             check(AccountControlPalette.link(scheme), paper)
