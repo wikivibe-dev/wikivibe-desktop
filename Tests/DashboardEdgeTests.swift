@@ -40,8 +40,12 @@ final class DashboardEdgeTests: XCTestCase {
             NSApp.setActivationPolicy(policy)
         }
         let original = L10n.defaults
+        let originalTheme = Palette.currentTheme
         L10n.defaults = defaults
-        defer { L10n.defaults = original }
+        defer {
+            L10n.defaults = original
+            Palette.currentTheme = originalTheme
+        }
         let prefs = Preferences(defaults: defaults)
         prefs.informer.openAtLaunch = false
         prefs.notchVisibility = .hidden
@@ -225,7 +229,7 @@ final class DashboardEdgeTests: XCTestCase {
         XCTAssertTrue(delegate.statusItem === item && item.isVisible)
         XCTAssertTrue(item.button?.window?.isVisible == true)
         NotificationCenter.default.post(name: .wikiVibeShowStatistics, object: nil)
-        try await Task.sleep(for: .milliseconds(100))
+        try await waitForPanel(try XCTUnwrap(item.button), delegate)
         XCTAssertTrue(delegate.informerPopover.isShown)
         XCTAssertEqual(delegate.menuReadings.selection, .statistics)
         let content = try XCTUnwrap(delegate.informerPopover.contentViewController?.view)
@@ -256,6 +260,7 @@ final class DashboardEdgeTests: XCTestCase {
         XCTAssertEqual(delegate.menuReadings.selection, .account)
         delegate.informerPopover.close()
         XCTAssertTrue(delegate.applicationShouldHandleReopen(NSApp, hasVisibleWindows: false))
+        try await waitForPanel(try XCTUnwrap(delegate.statusItem?.button), delegate)
         XCTAssertTrue(delegate.informerPopover.isShown)
         XCTAssertEqual(NSApp.activationPolicy(), .accessory)
     }

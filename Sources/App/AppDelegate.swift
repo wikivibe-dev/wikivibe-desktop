@@ -219,8 +219,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             informerPopover.contentViewController?.view.window?.makeKey()
             return
         }
-        // The menu bar host attaches its button asynchronously on launch.
-        if presentWhenAttached() { return }
+        // Accessory apps can show the popover even if activation is deferred.
+        NSApp.activate(ignoringOtherApps: true)
+        if NSApp.isActive && presentWhenAttached() { return }
         pendingPresentation = Task { [weak self] in
             for _ in 0..<40 {
                 do { try await Task.sleep(for: .milliseconds(50)) } catch { return }
@@ -233,7 +234,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         guard let preferences, let button = statusItem?.button, let window = button.window,
               window.isVisible, !button.visibleRect.isEmpty, let screen = window.screen else { return false }
         presentInformer(preferences, button: button, screen: screen)
-        return true
+        return informerPopover.isShown
     }
 
     private func presentInformer(_ preferences: Preferences, button: NSStatusBarButton, screen: NSScreen) {
@@ -258,7 +259,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         menuOpen = true
         auth.refreshCheckIn()
         updateLocalizedSurface()
-        NSApp.activate(ignoringOtherApps: true)
         informerPopover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         guard informerPopover.isShown else {
             menuOpen = false
